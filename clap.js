@@ -39,7 +39,7 @@ function update(dt) {
   }
   if (S.phase === 'tap') {
     S.lastTap += dt;
-    if (S.remi && !S.taps && S.lastTap > 6) { S.lastTap = 0; G.say('ry_you'); } // Remi: gentle nudge if he hasn't tapped
+    if (S.remi && !S.taps && S.lastTap > 6) { S.lastTap = 0; G.say('ry_you'); } // Remi: gentle nudge if she hasn't tapped
     if (S.taps > 0 && S.lastTap > 1.3) {
       const ok = S.taps === parts().length;
       if (S.tries === 0) G.skillMark('C:' + word(), ok);

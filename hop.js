@@ -1,6 +1,6 @@
 'use strict';
 /* Hop mode: cross the road (a croc eats the cars) and the river, land on the right answer.
-   Felix: real hazards (no game over). Remi: cars stop for him, stepping-stone creek, tap an answer to auto-hop. */
+   Felix: real hazards (no game over). Remi: cars stop for her, stepping-stone creek, tap an answer to auto-hop. */
 (() => {
 const { W, H, T, g, rr, txt, fitTxt, circle, rnd, ri, pick, clamp } = G;
 const HOP = 0.14, ROAD = [8, 9, 10, 11], RIVER = [2, 3, 4, 5, 6];

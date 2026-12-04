@@ -51,7 +51,7 @@ function update(dt) {
     } else if (S.remi || it.L === need()) { // Remi: every star counts
       G.sfx('ding'); S.li++;
       if (S.li >= word().length) { G.jingle(); G.sayNow(S.remi ? ['n_' + S.li, 'great_remi'] : 'done_' + word()); S.wi++; S.li = 0; if (S.wi >= S.words.length) return finish(true); G.say('spell_' + word()); }
-      else G.sayNow(S.remi ? 'n_' + S.li : 'l_' + it.L); // Remi counts his stars
+      else G.sayNow(S.remi ? 'n_' + S.li : 'l_' + it.L); // Remi counts her stars
     } else { G.sfx('bump'); G.sayNow('th_' + it.L); }
   }
   S.items = S.items.filter(i => !i.gone && i.y < H + 60);

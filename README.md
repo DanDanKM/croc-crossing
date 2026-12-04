@@ -6,7 +6,7 @@ A learning adventure made for Felix (5) and Remi (3). It starts in Darwin and tr
 
 - **Journey map**: 9 places, each with its own animals, plants and a bonus game. At each place you meet the animals, learn an Indonesian word of the day, hop across the road and river to the right answers, play the bonus game, and finish with a quiz (Felix).
 - **Felix** gets letters and sounds, spelling, sight words, rhymes, syllables, sentences (capital letters and full stops), plurals, describing words, nature, geography and basic Indonesian.
-- **Remi** gets picture and voice mode: animals, colours, counting, the letter R and animal sounds. Cars stop for him, and he taps the answer to hop there.
+- **Remi** gets picture and voice mode: animals, colours, counting, the letter R and animal sounds. Cars stop for her, and she taps the answer to hop there.
 - **👫 Felix + Remi**: team play on one iPad. They take turns (Remi taps the picture, Felix reads and spells), then play a team bonus game.
 - **Smart practice**: each child's right and wrong answers are remembered, and the tricky letters, words and Indonesian words come back more often. The grown-ups page (⚙️) shows progress and what's being practised.
 - **Seasons**: the six Top End seasons (Build-up, the Wet, Run-off, Knock 'em down, Cool dry time, Hot dry time) follow today's date. Each has its own weather and three daily surprises, and there's a shell bonus for a play streak.

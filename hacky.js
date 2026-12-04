@@ -16,7 +16,7 @@ const zone = () => (S.remi ? 130 : 75) + Math.min(S.drops, 4) * 10;
 function kick() {
   if (S.end || S.pause > 0) return;
   S.kick = .25;
-  if (S.remi ? S.by > FOOT - 250 && S.vy >= 0 : S.by > FOOT - 150 && S.by < FOOT + 10 && Math.abs(S.bx - S.kx) < zone()) { // Remi: any tap while it's coming down (or resting on his foot)
+  if (S.remi ? S.by > FOOT - 250 && S.vy >= 0 : S.by > FOOT - 150 && S.by < FOOT + 10 && Math.abs(S.bx - S.kx) < zone()) { // Remi: any tap while it's coming down (or resting on her foot)
     S.vy = -(S.remi ? 430 : 600); S.vx = clamp((W / 2 - S.bx) * .4 + rnd(-90, 90), -160, 160);
     S.count++; S.best = Math.max(S.best, S.count); G.sfx('kick');
     const n = S.count, key = S.round === 0 ? 'n_' + n : 'idw_' + G.slug(C.count10.id[n - 1]);
@@ -37,7 +37,7 @@ function update(dt) {
   if (S.pause > 0) { S.pause -= dt; S.bx = S.kx; S.by = 300; S.vx = 0; S.vy = 0; return; }
   S.vy += grav() * dt; S.bx += S.vx * dt; S.by += S.vy * dt;
   if (S.bx < 40 || S.bx > W - 40) { S.vx *= -1; S.bx = clamp(S.bx, 40, W - 40); }
-  if (S.remi && S.by > FOOT - 10) { S.by = FOOT - 10; S.vy = 0; S.vx = 0; S.bx = S.kx; } // Remi: the sack waits on his foot, never drops
+  if (S.remi && S.by > FOOT - 10) { S.by = FOOT - 10; S.vy = 0; S.vx = 0; S.bx = S.kx; } // Remi: the sack waits on her foot, never drops
   if (S.by > FOOT + 60) { S.drops++; S.count = 0; G.sfx('bump'); G.sayNow('h_drop'); S.pause = 1.4; }
 }
 function finish() {
