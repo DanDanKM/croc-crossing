@@ -26,9 +26,11 @@ G.drawKid = (x, y, s, who) => {
   g.save(); g.translate(x, y); g.scale(s, s);
   g.globalAlpha = .25; G.circle(0, 22, 18, '#000'); g.globalAlpha = 1;
   G.rr(-16, -2, 32, 26, 10, col); G.txt(who[0], 0, 11, 18, '#fff');
+  if (who === 'Remi') { G.circle(-17, -16, 8, '#6b3d1f'); G.circle(17, -16, 8, '#6b3d1f'); } // Remi's pigtails
   G.circle(0, -14, 16, '#ffd9b3');
   g.beginPath(); g.arc(0, -18, 16, Math.PI, 0); g.fillStyle = who === 'Remi' ? '#6b3d1f' : '#e8b04a'; g.fill();
   G.circle(-6, -12, 3, '#222'); G.circle(6, -12, 3, '#222');
+  if (who === 'Remi') G.txt('🎀', 9, -31, 15, '#000'); // and her bow
   g.beginPath(); g.arc(0, -7, 6, .2, Math.PI - .2); g.strokeStyle = '#a33'; g.lineWidth = 2; g.stroke();
   g.restore();
 };
@@ -65,9 +67,12 @@ G.jingle = () => [0, .12, .24, .4].forEach((d, i) => { if (!ac || G.settings.qui
    so multi-part prompts sound like one sentence instead of stop-start. Next prompts are preloaded. */
 const have = new Set();
 const haveReady = fetch('voice/index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : []).then(a => { a.forEach(k => have.add(k)); if (window.LARRAKIA) for (const id in LARRAKIA) have.add('lk_' + id); }).catch(() => {});
-let vq = [], vbusy = false, curAudio = null, curSrc = null, ttsVoice = null, vToken = 0;
+let vq = [], vbusy = false, curAudio = null, curSrc = null, ttsVoice = null, vToken = 0, talkStart = 0;
+/* tap while the narrator talks: skip ahead to the last line queued (usually the question), or stop */
+G.skipTalk = () => { if (!vbusy || performance.now() - talkStart < 700) return; const lastK = vq.length ? vq[vq.length - 1] : null; G.stopVoice(); G.caption = null; if (lastK) G.say(lastK); };
 const bufs = new Map();
 function ctx() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } return ac; }
+G.ac = ctx;
 function loadClip(k) {
   if (!have.has(k) || !ctx()) return Promise.resolve(null);
   if (!bufs.has(k)) bufs.set(k, fetch('voice/' + encodeURIComponent(k) + '.mp3').then(r => r.ok ? r.arrayBuffer() : null)
@@ -96,7 +101,7 @@ function pickVoice() {
   return ttsVoice;
 }
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { ttsVoice = null; pickVoice(); };
-G.say = (...keys) => { const ks = keys.flat().filter(Boolean); G.preload(ks); vq.push(...ks); if (!vbusy) nextVoice(); };
+G.say = (...keys) => { const ks = keys.flat().filter(Boolean).map(k => G.oopsKey ? G.oopsKey(k) : k); G.preload(ks); vq.push(...ks); if (!vbusy) nextVoice(); };
 G.pendingSay = null; // e.g. a family host or 'your turn' line, said before the next mode's own intro
 G.sayNow = (...keys) => { G.stopVoice(); if (G.pendingSay) { keys = [G.pendingSay, ...keys]; G.pendingSay = null; } G.say(...keys); };
 G.stopVoice = () => {
@@ -108,7 +113,7 @@ G.stopVoice = () => {
 G.lineText = k => LINES[k] || (k.startsWith('w_') ? k.slice(2) : '');
 async function nextVoice() {
   const k = vq.shift(); if (k === undefined) { vbusy = false; return; }
-  vbusy = true; const tok = vToken;
+  vbusy = true; const tok = vToken; talkStart = performance.now();
   const text = G.lineText(k);
   if (!text) { nextVoice(); return; }
   if (G.settings.quiet) { // quiet mode (plane, no headphones): show the line as a caption instead of speaking it
@@ -225,7 +230,7 @@ function spaceClick() {
   if (el === cv) {
     G.audioInit(); const p = G.canvasXY({ clientX: hover.x, clientY: hover.y });
     if (p.y < T && p.x > W - 80) { m.repeat?.(); return true; } // 🔊 replay
-    m.pdown?.(p); m.pup?.(p, p); m.tap?.(p); return true;
+    G.lastTap = p; G.skipTalk(); m.pdown?.(p); m.pup?.(p, p); m.tap?.(p); return true;
   }
   const b = el?.closest('button'); if (b && !b.closest('#pad')) { G.audioInit(); b.click(); return true; }
   return false;
@@ -244,7 +249,7 @@ document.querySelectorAll('#pad button').forEach(b => {
 });
 G.canvasXY = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
 let ptr = null;
-cv.addEventListener('pointerdown', e => { G.audioInit(); ptr = { ...G.canvasXY(e), t: performance.now() }; cv.setPointerCapture?.(e.pointerId); G.mode?.pdown?.(ptr); });
+cv.addEventListener('pointerdown', e => { G.audioInit(); ptr = { ...G.canvasXY(e), t: performance.now() }; G.lastTap = ptr; G.skipTalk(); cv.setPointerCapture?.(e.pointerId); G.mode?.pdown?.(ptr); });
 cv.addEventListener('pointermove', e => { if (ptr) G.mode?.pmove?.(G.canvasXY(e), ptr); });
 cv.addEventListener('pointerup', e => {
   if (!ptr) return; const p = G.canvasXY(e), s0 = ptr; ptr = null;
@@ -278,7 +283,7 @@ $('cardBig').addEventListener('click', () => G.cardReplay && G.cardReplay());
 
 /* ---------- mode switching + main loop ---------- */
 G.mode = null;
-G.setMode = (m, ...args) => { document.body.classList.toggle('remi', G.isRemi()); G.mode = m; m.start && m.start(...args); G.playMusic(typeof m.music === 'function' ? m.music() : m.music || 'game'); };
+G.setMode = (m, ...args) => { document.body.classList.toggle('remi', G.isRemi()); G.mode = m; G.funStart?.(m); m.start && m.start(...args); G.playMusic(typeof m.music === 'function' ? m.music() : m.music || 'game'); };
 function fit() {
   const pad = $('pad'), padH = pad.dataset.kind === 'none' ? 8 : pad.offsetHeight + 20;
   const s = Math.min((innerWidth - 16) / W, (innerHeight - padH - $('topbtns').offsetHeight - 24) / H);
@@ -289,7 +294,7 @@ addEventListener('resize', fit);
 let last = 0;
 function loop(ts) {
   const dt = Math.min(.05, (ts - last) / 1000 || 0); last = ts;
-  if (G.mode) { if (!G.overlayOpen() || G.mode.animateUnderCards) G.mode.update && G.mode.update(dt, G.overlayOpen()); G.mode.draw && G.mode.draw(); G.drawShellPop(dt); drawCaption(dt); } G.musicTick();
+  if (G.mode) { if (!G.overlayOpen() || G.mode.animateUnderCards) G.mode.update && G.mode.update(dt, G.overlayOpen()); G.mode.draw && G.mode.draw(); if (!G.overlayOpen()) G.funTick?.(dt); G.funDraw?.(); G.drawShellPop(dt); drawCaption(dt); } G.musicTick();
   requestAnimationFrame(loop);
 }
 G.step = sec => { for (let i = 0; i < sec * 60; i++) G.mode.update && G.mode.update(1 / 60, false); G.mode.draw && G.mode.draw(); };

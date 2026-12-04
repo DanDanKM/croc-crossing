@@ -67,3 +67,10 @@ To add a book, add it to `books` in `content.js` with a `bk_<id>` phrase. If the
 ## On a PC
 
 The space bar clicks wherever the mouse is pointing, on cards, menus and in the games, so Remi can point and press space instead of clicking. Remi gets a big 👆 pointer. For Felix, space still jumps, casts or runs in the action games.
+
+## Fun layer (`fun.js`)
+
+- **Funny oopsies:** a wrong answer gets a silly gag (💨 toot, 🍌 slip or 🤪 boing) and a cheeky "try again" line. The right answer still glows after a miss.
+- **Chaos:** in about every second game, Uncle Tom (car fart, burp, "wasn't me!", pinches a fish) or Mr Spangles (poo on the road, chases the croc) barges across the bottom of the screen. It never blocks a tap. Uncle Tom's lines use the ElevenLabs Charlie voice (`tom_*` keys).
+- **Tap to skip:** tapping while the narrator talks skips to the question.
+- Remi's character has pigtails and a bow.

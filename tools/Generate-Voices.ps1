@@ -6,6 +6,7 @@ param(
   [string]$CrocVoiceId = '2EiwWnXFnvU5JabPnv8n',  # Clyde - gravelly croc character
   [string]$IndoVoiceId = 'gjhfBUoH6DHh0DG1X4u0', # Gavrila - Indonesian words (idw_*)
   [string]$TagalogVoiceId = 'mOYuoC0AAGM3erLKflvc', # Nanay Pilar - Lola Lou's Tagalog words (tlw_*)
+  [string]$TomVoiceId = 'IKne3meq5aSn9XLyUdCD',     # Charlie (Australian) - Uncle Tom's lines (tom_*)
   [string]$Model = 'eleven_multilingual_v2',
   [string]$IndoModel = 'eleven_turbo_v2_5',
   [switch]$Force
@@ -31,7 +32,7 @@ foreach ($k in $keys) {
   $text = $lines.$k
   $tl = $k -like 'tlw_*'
   $indo = $k -like 'idw_*' -or $tl
-  $vid = if ($tl) { $TagalogVoiceId } elseif ($indo) { $IndoVoiceId } elseif ($crocKeys -contains $k) { $CrocVoiceId } else { $VoiceId }
+  $vid = if ($tl) { $TagalogVoiceId } elseif ($indo) { $IndoVoiceId } elseif ($crocKeys -contains $k) { $CrocVoiceId } elseif ($k -like 'tom_*') { $TomVoiceId } else { $VoiceId }
   $mdl = if ($indo) { $IndoModel } else { $Model }
   $sig = "$vid|$mdl|v2|$text"
   $file = Join-Path $dir "$k.mp3"
