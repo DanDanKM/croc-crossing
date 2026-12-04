@@ -27,26 +27,27 @@ function update(dt) {
 }
 function ask() {
   S.phase = 'count';
-  const n = S.got, opts = shuffle([n, ...shuffle([n - 2, n - 1, n + 1, n + 2].filter(m => m > 0)).slice(0, S.remi ? 2 : 3)]);
+  const n = S.got, opts = shuffle([n, ...shuffle([n - 2, n - 1, n + 1, n + 2].filter(m => m > 0 && (!S.remi || m <= 5))).slice(0, S.remi ? 2 : 3)]);
   S.answers = opts.map((m, i) => ({ m, x: W / 2 + (i - (opts.length - 1) / 2) * 150, y: 560 }));
   G.sayNow('eg_count'); S.tries = 0;
 }
 function tap(p) {
   if (S.end) return;
-  if (Math.abs(p.x - S.spangles.x) < 45 && Math.abs(p.y - 520) < 50) { S.spangles.crow = 1.2; G.sayNow('eg_spangles'); return; }
-  if (Math.abs(p.x - S.pickles.x) < 45 && Math.abs(p.y - 600) < 40) { G.sfx('bonk'); G.sayNow('bd_pickles'); return; }
+  const onAns = S.phase === 'count' && S.answers.some(a => Math.hypot(p.x - a.x, p.y - a.y) < (S.remi ? 72 : 60)); // answers win over the rooster/dog walking past
+  if (!onAns && Math.abs(p.x - S.spangles.x) < 45 && Math.abs(p.y - 520) < 50) { S.spangles.crow = 1.2; G.sayNow('eg_spangles'); return; }
+  if (!onAns && Math.abs(p.x - S.pickles.x) < 45 && Math.abs(p.y - 600) < 40) { G.sfx('bonk'); G.sayNow('bd_pickles'); return; }
   if (S.phase === 'collect') {
-    const e = S.eggs.find(e => Math.hypot(p.x - e.x, p.y - e.y) < 50);
+    const e = S.eggs.find(e => Math.hypot(p.x - e.x, p.y - e.y) < (S.remi ? 64 : 50));
     if (!e) return;
     S.eggs.splice(S.eggs.indexOf(e), 1); S.got++; S.fly.push({ x: e.x, y: e.y, k: 0, gold: e.gold });
     G.sfx(e.gold ? 'star' : 'ding'); G.sayNow('n_' + S.got); if (e.gold) G.earn(1);
     return;
   }
   if (S.phase === 'count') {
-    const a = S.answers.find(a => Math.hypot(p.x - a.x, p.y - a.y) < 60); if (!a) return;
+    const a = S.answers.find(a => Math.hypot(p.x - a.x, p.y - a.y) < (S.remi ? 72 : 60)); if (!a) return;
     if (a.m === S.got) { G.skillMark('N:count ' + S.got, S.tries === 0); G.jingle(); G.sayNow('n_' + S.got, 'eg_done'); S.end = true;
       setTimeout(() => G.showCard('🥚🐔', '🧺 ' + '🥚'.repeat(S.got), '', '▶', () => G.stepDone(0)), 1600); }
-    else { S.tries++; G.sfx('bonk'); G.sayNow('wrong2', 'eg_count'); }
+    else { S.tries++; G.sfx('bonk'); G.sayNow(S.remi ? 'remi_wrong' : 'wrong2', 'eg_count'); }
   }
 }
 function drawHen(x, y, black, crow) {
@@ -74,7 +75,12 @@ function draw() {
   for (let i = 0; i < Math.min(S.got, 12); i++) { g.fillStyle = '#f6e7d0'; g.beginPath(); g.ellipse(BASKET[0] - 70 + (i % 6) * 28, BASKET[1] - 28 - Math.floor(i / 6) * 16, 12, 15, 0, 0, Math.PI * 2); g.fill(); }
   for (const f of S.fly) { const x = f.x + (BASKET[0] - f.x) * f.k, y = f.y + (BASKET[1] - 40 - f.y) * f.k - Math.sin(f.k * Math.PI) * 120; g.fillStyle = f.gold ? '#ffd23f' : '#f6e7d0'; g.beginPath(); g.ellipse(x, y, 16, 21, 0, 0, Math.PI * 2); g.fill(); }
   txt('👩', 640, 690, 60, '#000');
-  if (S.phase === 'count' && S.answers) for (const a of S.answers) { circle(a.x, a.y, 56, '#fff8ec'); txt(String(a.m), a.x, a.y + 3, 54, '#1d2a24'); }
+  if (S.phase === 'count' && S.answers) for (const a of S.answers) {
+    if (S.remi && S.tries >= 2 && a.m === S.got) circle(a.x, a.y, 64 + Math.sin(S.t * 8) * 4, '#ffe14d'); // Remi: after two goes the right one glows
+    circle(a.x, a.y, 56, '#fff8ec');
+    if (S.remi) { txt(String(a.m), a.x, a.y - 16, 40, '#1d2a24'); fitTxt('🥚'.repeat(a.m), a.x, a.y + 26, 96, 20, '#000'); } // Remi: eggs to count, not just a numeral
+    else txt(String(a.m), a.x, a.y + 3, 54, '#1d2a24');
+  }
   G.hudBar('🥚 ' + S.got + ' / ' + S.goal, '');
 }
 G.modes.eggs = { start, update, draw, tap, debug: () => S, music: 'map', repeat() { G.sayNow(S.phase === 'count' ? 'eg_count' : 'eg_intro'); } };

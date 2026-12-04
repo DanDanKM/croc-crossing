@@ -104,6 +104,7 @@ function add(k) {
   if (k === 'loop' && lastLoop && (last === lastLoop || S.prog.length >= S.L.cap)) return bumpLoop(lastLoop);
   if (S.prog.length >= S.L.cap) { G.sfx('bump'); G.sayNow(S.L.loopOk ? 'cd_full' : 'cd_room'); return; }
   S.prog.push(k === 'loop' ? { k, n: 2 } : { k }); G.sfx('hop');
+  if (S.remi && S.prog.length >= S.L.sol.length) { S.busy = true; later(.5, () => { S.busy = false; run(); }); return; } // Remi: just tap the arrows, Robo-Croc goes by himself
   if (!S.saidGo && S.prog.length >= S.L.sol.length) { S.saidGo = true; G.say('cd_go'); }
 }
 function bumpLoop(s) { s.n = s.n >= 6 ? 2 : s.n + 1; G.sfx('hop'); G.sayNow('n_' + s.n); }
@@ -134,7 +135,7 @@ function nextMove() {
 function fail(k) {
   S.exec = null; S.busy = true; S.fails++; if (S.fails >= (S.remi ? 1 : 2)) S.help = true;
   G.sayNow(k, k === 'cd_short' && S.prog.some(s => s.k === 'loop') ? 'cd_more' : []);
-  later(1.5, () => { S.pos = { ...S.L.start }; S.ang = S.L.ang; S.busy = false; G.sfx('whoosh'); });
+  later(1.5, () => { S.pos = { ...S.L.start }; S.ang = S.L.ang; S.busy = false; if (S.remi) S.prog = []; G.sfx('whoosh'); }); // Remi: fresh start, no bin button to find
 }
 function win() {
   S.exec = null; S.busy = true; S.ate = true; S.chompT = .9; S.fish++;
@@ -278,7 +279,7 @@ function draw() {
   bg();
   if (S.mode === 'teach') drawTeach(); else drawPath();
   for (const p of S.parts) { g.globalAlpha = Math.min(1, p.life); txt(p.e, p.x, p.y, 30, '#000'); g.globalAlpha = 1; }
-  G.hudBar('🤖 Robo-Croc', (Math.min(S.li, S.levels.length - 1) + 1) + '/' + S.levels.length);
+  G.hudBar(S.remi ? '🤖' : '🤖 Robo-Croc', (Math.min(S.li, S.levels.length - 1) + 1) + '/' + S.levels.length);
   if (S.mode === 'teach') G.hint(S.tc.phase === 'teach' ? '👍 😋      👎 🗑️' : '👀 🤖');
   else G.hint(S.L.kind === 'bug' ? '🐞 👆 ▶' : S.L.loopOk ? '🔁 ➡️ ▶' : '👆 ⬆️ ➡️ ▶');
 }
@@ -307,8 +308,10 @@ function drawPath() {
     if (S.help && i === S.bugAt && s.k !== L.sol[i]) txt('🐞', b.x + b.w - 6, y + 6, 26, '#000');
   });
   // button tray
+  const nextB = S.remi && S.help && !S.exec && !S.busy && L.sol[S.prog.length]; // Remi: after a miss, the arrow to tap next glows
   for (const b of S.btns) {
     const col = b.id === 'play' ? '#22b14c' : b.id === 'clear' ? '#7a8a96' : DCOL[b.id];
+    if (b.id === nextB) rr(b.x - 8, b.y - 8, b.w + 16, b.h + 16, 28, '#ffe14d' + (Math.sin(S.t * 8) > 0 ? 'ff' : '88'));
     rr(b.x + 3, b.y + 6, b.w, b.h, 22, '#00000044'); rr(b.x, b.y, b.w, b.h, 22, col, '#ffffffaa', 4);
     const mx = b.x + b.w / 2, my = b.y + b.h / 2;
     if (DIRS[b.id]) arrow(mx, my, Math.min(b.w, b.h) * .66, b.id);

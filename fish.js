@@ -18,7 +18,7 @@ function start(run, type) {
         caught: [], goal: remi ? 2 : 3, time: remi || type === 'night' ? 999 : 120, t: 0, show: null, croc: null, castT: 0, from: null, to: null, biteT: 0, msg: '' };
   for (let i = 0; i < 7; i++) F.fish.push(spawnFish());
   G.setPad('act');
-  G.sayNow(F.night ? 'nf_intro' : 'f_aim');
+  G.sayNow(F.night ? 'nf_intro' : remi ? 'f_remi' : 'f_aim', F.night ? (remi ? 'f_remi' : 'f_aim') : null); // Remi: tap to cast, not hold-and-release
 }
 function press(k) {
   if (k === 'act') {
@@ -61,7 +61,7 @@ function update(dt) {
   for (const f of F.fish) {
     if (f === F.hooked) continue;
     f.wob += dt * 4; f.scared = Math.max(0, f.scared - dt);
-    if (F.state === 'sink' && !f.scared && !F.hooked && Math.hypot(f.x - F.lx, f.y - F.ly) < 150) {
+    if (F.state === 'sink' && !f.scared && !F.hooked && Math.hypot(f.x - F.lx, f.y - F.ly) < (F.remi ? 420 : 150)) { // Remi: fish come from further, so no long wait
       const a = Math.atan2(F.ly - f.y, F.lx - f.x); f.dir = Math.cos(a) >= 0 ? 1 : -1;
       f.x += Math.cos(a) * f.v * dt; f.y += Math.sin(a) * f.v * dt;
       if (Math.hypot(f.x - F.lx, f.y - F.ly) < 26 && Math.random() < dt * 1.6) {
@@ -85,7 +85,7 @@ function update(dt) {
   }
   if (F.state === 'bite') {
     F.biteT -= dt; F.hooked.x = F.lx + Math.sin(F.t * 30) * 3; F.hooked.y = F.ly + 6;
-    if (F.biteT <= 0) lost('f_miss');
+    if (F.biteT <= 0) F.remi ? hook() : lost('f_miss'); // Remi can't miss: the fish hooks itself
   }
   if (F.state === 'fight') {
     const f = F.hooked, strong = f.type.boot ? .1 : f.type.w;
@@ -163,5 +163,5 @@ function draw() {
     if (!F.show.ty.boot) { txt(F.show.len + ' cm', W / 2, 565, 30, '#ff7a1a'); for (let i = 0; i <= 10; i++) { g.fillStyle = '#56645d'; g.fillRect(W / 2 - 200 + i * 40, 590, 2, i % 5 ? 6 : 12); } }
   }
 }
-G.modes.fish = { start, update, draw, press, release, music: () => F && F.night ? 'night' : 'game', debug: () => F, pdown() { press('act'); }, pup() { release('act'); }, repeat() { G.sayNow(F.state === 'fight' ? 'f_reel' : 'f_aim'); } };
+G.modes.fish = { start, update, draw, press, release, music: () => F && F.night ? 'night' : 'game', debug: () => F, pdown() { press('act'); }, pup() { release('act'); }, repeat() { G.sayNow(F.remi ? (F.state === 'bite' ? 'f_bite' : 'f_remi') : F.state === 'fight' ? 'f_reel' : 'f_aim'); } };
 })();

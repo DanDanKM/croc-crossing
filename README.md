@@ -63,3 +63,7 @@ The Field Guide opens with **Our books**, a shelf of local books to read togethe
 - *Witladla: My First Larrakia Animal Book* by Larrakia Elder Aunty June Mills (Artback NT, 2020). The barking owl at Darwin links to it, and the break card says it's story time.
 
 To add a book, add it to `books` in `content.js` with a `bk_<id>` phrase. If the book has an `animal` link, also add a `bko_<id>` phrase.
+
+## On a PC
+
+The space bar clicks wherever the mouse is pointing, on cards, menus and in the games, so Remi can point and press space instead of clicking. Remi gets a big 👆 pointer. For Felix, space still jumps, casts or runs in the action games.

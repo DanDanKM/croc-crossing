@@ -208,7 +208,34 @@ G.drawShellPop = dt => { const p = G.shellPop; if (!p) return; p.t -= dt; if (p.
 /* ---------- input ---------- */
 G.keys = {};
 const KEYMAP = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', ' ': 'act', Enter: 'act' };
-addEventListener('keydown', e => { const k = KEYMAP[e.key] || KEYMAP[e.key.toLowerCase?.()]; if (!k || G.overlayOpen()) return; e.preventDefault(); if (!G.keys[k]) { G.keys[k] = true; G.mode?.press?.(k); } });
+/* Space bar = a click where the mouse is pointing (easier for Remi than clicking the mouse button) */
+let hover = null;
+addEventListener('mousemove', e => { hover = { x: e.clientX, y: e.clientY }; }, { passive: true });
+function spaceClick() {
+  if (G.overlayOpen()) { // cards and menus: press the button under the mouse, else the card's ▶
+    const el = hover && document.elementFromPoint(hover.x, hover.y)?.closest('button');
+    if (el && !el.closest('#pad')) { G.audioInit(); el.click(); return true; }
+    if (!$('card').classList.contains('hidden')) { G.audioInit(); $('cardBtn').click(); return true; }
+    return false;
+  }
+  const m = G.mode; if (!m) return false;
+  const keepAct = m.press && !m.noAct && !G.isRemi(); // Felix keeps space = jump / cast / run in the action games
+  if (keepAct || !hover) return false;
+  const el = document.elementFromPoint(hover.x, hover.y);
+  if (el === cv) {
+    G.audioInit(); const p = G.canvasXY({ clientX: hover.x, clientY: hover.y });
+    if (p.y < T && p.x > W - 80) { m.repeat?.(); return true; } // 🔊 replay
+    m.pdown?.(p); m.pup?.(p, p); m.tap?.(p); return true;
+  }
+  const b = el?.closest('button'); if (b && !b.closest('#pad')) { G.audioInit(); b.click(); return true; }
+  return false;
+}
+addEventListener('keydown', e => {
+  if (e.key === ' ' && !e.repeat && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || '')) {
+    e.preventDefault(); if (G.keys.act) return;
+    if (spaceClick()) { G.keys.act = true; return; }
+  }
+  const k = KEYMAP[e.key] || KEYMAP[e.key.toLowerCase?.()]; if (!k || G.overlayOpen()) return; e.preventDefault(); if (!G.keys[k]) { G.keys[k] = true; G.mode?.press?.(k); } });
 addEventListener('keyup', e => { const k = KEYMAP[e.key] || KEYMAP[e.key.toLowerCase?.()]; if (k) { G.keys[k] = false; G.mode?.release?.(k); } });
 document.querySelectorAll('#pad button').forEach(b => {
   const k = b.dataset.k;
@@ -251,7 +278,7 @@ $('cardBig').addEventListener('click', () => G.cardReplay && G.cardReplay());
 
 /* ---------- mode switching + main loop ---------- */
 G.mode = null;
-G.setMode = (m, ...args) => { G.mode = m; m.start && m.start(...args); G.playMusic(typeof m.music === 'function' ? m.music() : m.music || 'game'); };
+G.setMode = (m, ...args) => { document.body.classList.toggle('remi', G.isRemi()); G.mode = m; m.start && m.start(...args); G.playMusic(typeof m.music === 'function' ? m.music() : m.music || 'game'); };
 function fit() {
   const pad = $('pad'), padH = pad.dataset.kind === 'none' ? 8 : pad.offsetHeight + 20;
   const s = Math.min((innerWidth - 16) / W, (innerHeight - padH - $('topbtns').offsetHeight - 24) / H);

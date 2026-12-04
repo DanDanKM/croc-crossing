@@ -12,7 +12,7 @@ function start(run) {
   const words = remi ? ['REMI'] : shuffle(stop.spell).slice(0, 2);
   S = { remi, t: 0, dist: 0, v: remi ? 150 : 210, x: W / 2, tx: W / 2, items: [], spawn: 1, words, wi: 0, li: 0, bump: 0, time: remi ? 999 : 90, shells: 0, end: false, said: {}, wake: [] };
   G.setPad('arrows');
-  G.sayNow('b_intro', remi ? null : 'spell_' + word());
+  G.sayNow(remi ? 'b_remi' : 'b_intro', remi ? null : 'spell_' + word()); // Remi: catch 4 stars (no letters to read)
 }
 const word = () => S.words[S.wi] || '';
 const need = () => word()[S.li] || '';
@@ -33,24 +33,25 @@ function update(dt) {
   if (S.spawn <= 0) {
     S.spawn = rnd(.7, 1.2) * (S.remi ? 1.3 : 1);
     const rr2 = river(S.dist + H + 40), x = rnd(rr2.cx - rr2.half + 50, rr2.cx + rr2.half - 50), k = Math.random();
-    if (k < .45) S.items.push({ k: 'L', L: S.remi || Math.random() < .55 ? need() : pick(LET), x, y: -40 });
+    if (k < (S.remi ? .6 : .45)) S.items.push({ k: 'L', L: S.remi || Math.random() < .55 ? need() : pick(LET), x, y: -40 });
     else if (k < .65) S.items.push({ k: 'shell', x, y: -40 });
     else if (k < .85) S.items.push({ k: 'log', x, y: -40 });
     else S.items.push({ k: 'croc', x, y: -40, open: 0 });
   }
   for (const it of S.items) {
     it.y += sp * dt; if (it.k === 'croc') it.open = (Math.sin(S.t * 3 + it.x) + 1) / 2;
-    if (it.gone || Math.abs(it.y - BY) > 40 || Math.abs(it.x - S.x) > (it.k === 'log' ? 70 : 42)) continue;
+    if (S.remi && it.k === 'L' && it.y > BY - 360) it.x += (S.x - it.x) * Math.min(1, dt * 1.2); // Remi: stars drift to the boat
+    if (it.gone || Math.abs(it.y - BY) > 40 || Math.abs(it.x - S.x) > (it.k === 'log' ? 70 : S.remi ? 64 : 42)) continue;
     it.gone = true;
     if (it.k === 'shell') { S.shells++; G.sfx('star'); }
     else if (it.k === 'log' || it.k === 'croc') {
       if (S.remi) { G.sfx('bump'); continue; }
       S.bump = 1; G.sfx('bump');
       const key = it.k === 'croc' ? 'b_croc' : 'b_bump'; if (!S.said[key]) { S.said[key] = 1; G.sayNow(key); }
-    } else if (it.L === need()) {
+    } else if (S.remi || it.L === need()) { // Remi: every star counts
       G.sfx('ding'); S.li++;
-      if (S.li >= word().length) { G.jingle(); G.sayNow('done_' + word()); S.wi++; S.li = 0; if (S.wi >= S.words.length) return finish(true); G.say('spell_' + word()); }
-      else G.sayNow('l_' + it.L);
+      if (S.li >= word().length) { G.jingle(); G.sayNow(S.remi ? ['n_' + S.li, 'great_remi'] : 'done_' + word()); S.wi++; S.li = 0; if (S.wi >= S.words.length) return finish(true); G.say('spell_' + word()); }
+      else G.sayNow(S.remi ? 'n_' + S.li : 'l_' + it.L); // Remi counts his stars
     } else { G.sfx('bump'); G.sayNow('th_' + it.L); }
   }
   S.items = S.items.filter(i => !i.gone && i.y < H + 60);
@@ -60,7 +61,7 @@ function update(dt) {
 function finish(win) {
   if (S.end) return; S.end = true;
   G.say('b_done');
-  G.showCard(win ? 'Skipper of the year! 🍌🚤' : 'Back to the ramp! 🚤', '🍌 UB-19\n🐚 ' + S.shells, (S.wi ? 'You spelled ' + S.words.slice(0, S.wi).join(' and ') + '!' : 'Good driving!'), 'Next ▶', () => G.stepDone(0));
+  G.showCard(win ? 'Skipper of the year! 🍌🚤' : 'Back to the ramp! 🚤', '🍌 UB-19\n🐚 ' + S.shells, (S.remi ? '⭐⭐⭐⭐' : S.wi ? 'You spelled ' + S.words.slice(0, S.wi).join(' and ') + '!' : 'Good driving!'), 'Next ▶', () => G.stepDone(0));
 }
 /* top-down drawing of UB-19: pale mint hull, grey canopy, console, black Mercury outboard */
 G.drawUB19 = function (x, y, s = 1, tilt = 0) {
@@ -91,7 +92,7 @@ function draw() {
   }
   for (const w of S.wake) { g.globalAlpha = w.a * .6; circle(w.x - (1 - w.a) * 40, w.y, 6 + (1 - w.a) * 8, '#fff'); circle(w.x + (1 - w.a) * 40, w.y, 6 + (1 - w.a) * 8, '#fff'); } g.globalAlpha = 1;
   for (const it of S.items) {
-    if (it.k === 'L') { circle(it.x, it.y, 28, it.L === need() ? '#ffb000' : '#ff7a1a'); circle(it.x, it.y, 21, '#fff'); txt(it.L, it.x, it.y + 2, 28, '#1d2a24'); }
+    if (it.k === 'L') { circle(it.x, it.y, 28, it.L === need() ? '#ffb000' : '#ff7a1a'); circle(it.x, it.y, 21, '#fff'); txt(S.remi ? '⭐' : it.L, it.x, it.y + 2, 28, '#1d2a24'); }
     else if (it.k === 'shell') txt('🐚', it.x, it.y, 30, '#000');
     else if (it.k === 'log') { rr(it.x - 64, it.y - 13, 128, 26, 12, '#7b5230'); circle(it.x + 56, it.y, 12, '#a0703f'); }
     else { g.save(); g.translate(it.x, it.y); g.rotate(Math.PI / 2); G.drawCroc(-1.25 * T, -T / 2, 2.5, true, it.open, .9); g.restore(); }
@@ -103,13 +104,13 @@ function draw() {
   g.fillStyle = '#123b2c'; g.fillRect(0, 0, W, T); txt(G.buddyEmoji(), 34, T / 2, 32, '#000'); txt('🔊', W - 36, T / 2, 30, '#fff');
   const w = word(), bw = 44, x0 = W / 2 - w.length * bw / 2;
   txt('🍌', x0 - 30, T / 2, 30, '#fff');
-  for (let i = 0; i < w.length; i++) { const bx = x0 + i * bw; rr(bx, 10, bw - 6, T - 20, 8, i < S.li ? '#3fa34d' : i === S.li ? '#ffe14d' : '#ffffff22'); txt(w[i], bx + (bw - 6) / 2, T / 2 + 2, 26, i === S.li ? '#1d2a24' : '#fff'); }
+  for (let i = 0; i < w.length; i++) { const bx = x0 + i * bw; rr(bx, 10, bw - 6, T - 20, 8, i < S.li ? '#3fa34d' : i === S.li ? '#ffe14d' : '#ffffff22'); txt(S.remi ? '⭐' : w[i], bx + (bw - 6) / 2, T / 2 + 2, S.remi ? 22 : 26, i === S.li ? '#1d2a24' : '#fff'); }
   txt('🐚' + S.shells + (S.remi ? '' : '  ⏱' + Math.max(0, Math.ceil(S.time))), W - 70, T / 2, 18, '#fff', 'right', 700);
-  if (S.t < 6) G.hint('⬅️ ➡️  🅰️ 🅱️ 🆎');
+  if (S.t < 6) G.hint(S.remi ? '👆 ⬅️ ➡️  ⭐' : '⬅️ ➡️  🅰️ 🅱️ 🆎');
 }
 G.modes.boat = {
   start, update, draw, debug: () => S,
   pdown(p) { S.tx = p.x; }, pmove(p) { S.tx = p.x; },
-  repeat() { G.sayNow(S.remi ? 'b_intro' : 'spell_' + word(), 'l_' + need()); }
+  repeat() { G.sayNow(S.remi ? 'b_remi' : 'spell_' + word(), S.remi ? null : 'l_' + need()); }
 };
 })();

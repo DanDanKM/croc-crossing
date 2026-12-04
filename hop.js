@@ -298,6 +298,7 @@ function drawHud() {
 }
 
 const mode = G.modes.hop = {
+  noAct: true, // space bar clicks where the mouse is
   start(q, run) {
     const idx = run ? run.idx : 0, stop = run ? run.stop : G.C.stops[0];
     S = { q, si: 0, stop, idx, remi: G.isRemi(), theme: THEMES[stop.theme] || THEMES.harbour, lanes: makeLanes(idx, G.isRemi()), parts: [], cool: 0, t: 0, ate: 0, oops: 0, answers: null, done: false };
@@ -310,9 +311,9 @@ const mode = G.modes.hop = {
   swipe(d) { if (!S.remi) hop(d); },
   tap(p) {
     if (!S.q) return;
-    if (S.remi && p.y > T && p.y < 2 * T) { // tap an answer: Remi hops there
+    if (S.remi && p.y > T && p.y < 3 * T) { // tap an answer (or the stone under it): Remi hops there
       const cols = dockCols(), dw = dockW();
-      const i = cols.findIndex(c => Math.abs(p.x - (c + .5) * T) < dw / 2);
+      const i = cols.findIndex(c => Math.abs(p.x - (c + .5) * T) < dw / 2 + 20);
       if (i >= 0 && !S.done) { S.auto = { col: cols[i], t: 0 }; S.idle = 0; }
       return;
     }

@@ -18,7 +18,7 @@ const parts = () => C.beats[word()] || [word()];
 function listen() { S.phase = 'listen'; S.beat = -1; S.bt = -0.4; S.taps = 0; G.say('w_' + word()); S.wait = 1; }
 function hitDrum() { S.hit = .18; G.sfx('drum'); }
 function tap(p) {
-  if (S.end || Math.hypot(p.x - DX, p.y - DY) > 190) return;
+  if (S.end || (!S.remi && Math.hypot(p.x - DX, p.y - DY) > 190)) return; // Remi: anywhere hits the drum
   if (S.phase === 'tap') { hitDrum(); S.taps++; S.lastTap = 0; }
   else if (S.phase === 'count' && S.cwait > 0) { hitDrum(); S.cwait = 0; nextCount(); }
 }
@@ -39,6 +39,7 @@ function update(dt) {
   }
   if (S.phase === 'tap') {
     S.lastTap += dt;
+    if (S.remi && !S.taps && S.lastTap > 6) { S.lastTap = 0; G.say('ry_you'); } // Remi: gentle nudge if he hasn't tapped
     if (S.taps > 0 && S.lastTap > 1.3) {
       const ok = S.taps === parts().length;
       if (S.tries === 0) G.skillMark('C:' + word(), ok);
@@ -68,7 +69,7 @@ function draw() {
     fitTxt((C.syllables.find(s => s[0] === word()) || [0, 0, '🥁'])[2] + ' ' + word(), W / 2, 140, W - 80, 48, '#fff');
     const cw = 120, x0 = W / 2 - (ps.length - 1) * cw / 2;
     if (S.phase !== 'tap') ps.forEach((p, i) => { const lit = S.phase === 'listen' ? i <= S.beat : S.phase === 'show'; rr(x0 + i * cw - 54, 190, 108, 60, 16, show ? (lit ? '#ffe14d' : '#ffffff33') : '#ffffff22'); if (show) txt(p, x0 + i * cw, 221, 30, lit ? '#1d2a24' : '#fff'); });
-    if (S.phase === 'tap') txt('🥁'.repeat(Math.min(S.taps, 6)) || 'Your turn!', W / 2, 221, S.taps ? 40 : 30, '#fff');
+    if (S.phase === 'tap') txt('🥁'.repeat(Math.min(S.taps, 6)) || (S.remi ? '👆' : 'Your turn!'), W / 2, 221, S.taps ? 40 : 30, '#fff');
   }
   if (S.phase === 'count' && S.cshow) { txt(String(S.cshow), W / 2, 160, 80, '#fff'); txt(C.count10.id[S.cshow - 1], W / 2, 235, 46, '#ffe14d'); }
   // drum
@@ -80,7 +81,7 @@ function draw() {
   g.restore();
   G.drawKid(W / 2 - 230, 640, 1.2);
   txt(G.buddyEmoji(), W / 2 + 230, 640 + Math.sin(S.t * 6) * 6, 64, '#000');
-  G.hudBar('🥁 Clap-along', S.phase === 'count' ? '🇮🇩' : (S.wi + 1 > S.list.length ? S.list.length : S.wi + 1) + '/' + S.list.length);
+  G.hudBar(S.remi ? '🥁' : '🥁 Clap-along', S.phase === 'count' ? '🇮🇩' : (S.wi + 1 > S.list.length ? S.list.length : S.wi + 1) + '/' + S.list.length);
   const h = { listen: '👂 🥁', tap: '👆 🥁', count: '👆 🥁 🇮🇩' }[S.phase]; if (h) G.hint(h);
 }
 G.modes.clap = { start, update, draw, tap, debug: () => S, press(k) { if (k === 'act') tap({ x: DX, y: DY }); }, repeat() { if (S.phase === 'tap' || S.phase === 'listen') G.sayNow('w_' + word()); } };

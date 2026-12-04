@@ -53,8 +53,8 @@ function update(dt) {
 }
 function tap(pt) {
   if (S.end || S.wait > 0) return;
-  let best = null, bd = 70;
-  for (const p of S.pops) { const [x, y] = popXY(p), d = Math.hypot(pt.x - x, pt.y - y); if (d < bd && popH(p) > .25) { bd = d; best = p; } }
+  let best = null, bd = S.remi ? 105 : 70; // Remi: big forgiving tap target
+  for (const p of S.pops) { const [x, y] = popXY(p), d = Math.hypot(pt.x - x, pt.y - y); if (d < bd && popH(p) > (S.remi ? .12 : .25)) { bd = d; best = p; } }
   S.view = { x: pt.x, y: pt.y, t: .35 }; G.sfx('snap');
   if (!best) return;
   if (!S.remi && best.a !== S.target) {

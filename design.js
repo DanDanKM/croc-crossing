@@ -39,8 +39,8 @@ let S = null;
 
 function start(run) {
   const remi = G.isRemi();
-  S = { run, remi, phase: 'pick', hull: null, tasks: [], ti: 0, items: CARGO.map(c => ({ ...c, side: null })), sel: null, drag: null,
-    tilt: 0, tiltV: 0, sink: 0, xs: 0, bx: 0, shake: 0, anim: null, first: true, t: 0, idle: 0, fx: [], end: false };
+  S = { run, remi, phase: 'pick', hull: null, tasks: [], ti: 0, items: CARGO.map(c => ({ ...c, w: remi ? 1 : c.w, side: null })), sel: null, drag: null, // Remi: every thing weighs 1, so level = same number each side
+    tilt: 0, tiltV: 0, sink: 0, xs: 0, bx: 0, shake: 0, anim: null, first: true, t: 0, idle: 0, fx: [], end: false, autoGo: 0 };
   G.setPad('none');
   G.sayNow('dz_intro');
 }
@@ -54,18 +54,21 @@ const sum = s => S.items.filter(i => i.side === s).reduce((a, i) => a + i.w, 0);
 const onBoard = () => S.items.filter(i => i.side);
 function pickHull(h) {
   S.hull = h; S.tasks = makeTasks(h.lim); S.phase = 'load'; S.bx = -760; S.idle = 0;
-  G.sfx('ding'); G.sayNow('dz_' + h.id, task().say, 'dz_tap');
+  G.sfx('ding'); G.sayNow('dz_' + h.id, task().say, S.remi ? null : 'dz_tap'); // Remi just taps things (no 'then tap a side')
 }
 function drop(it, side) {
   it.side = side; S.sel = null; S.idle = 0;
   G.sfx(it.w >= 3 ? 'bump' : 'hop');
   G.sayNow('n_' + (S.remi && task().k === 'count' ? onBoard().length : sum(side)));
+  const k = task(), cnt = onBoard().length; // Remi: off she goes by herself once the job's done (no launch button to find)
+  if (S.remi && (k.k === 'count' ? cnt === k.n : cnt >= 2 && sum('L') === sum('R'))) S.autoGo = .8;
 }
 function update(dt) {
   if (S.end) return;
   S.t += dt; G.tick(dt); S.idle += dt;
   const L = sum('L'), R = sum('R'), tot = L + R;
   if (S.phase === 'pick') return;
+  if (S.autoGo > 0) { S.autoGo -= dt; if (S.autoGo <= 0) launch(); }
   // tilt spring (wobbles), waterline sinks with the load
   const target = clamp((R - L) * .1, -.45, .45);
   S.tiltV += ((target - S.tilt) * 30 - S.tiltV * 3.5) * dt; S.tilt += S.tiltV * dt;
@@ -82,7 +85,7 @@ function update(dt) {
 function splash(x, y, n) { for (let i = 0; i < 8 * n; i++) S.fx.push({ x: x + G.rnd(-20, 20), y, vx: G.rnd(-160, 160), vy: G.rnd(-380, -160), life: .9 }); }
 function launch() {
   const L = sum('L'), R = sum('R'), tot = L + R, cnt = onBoard().length, k = task();
-  if (!cnt) { G.sayNow('dz_tap'); return; }
+  if (!cnt) { G.sayNow(S.remi ? task().say : 'dz_tap'); return; }
   S.idle = 0;
   const fail = (kind, ...say) => { S.first = false; S.anim = { k: kind, t: 0 }; G.sayNow(...say); };
   if (tot > S.hull.lim) { fail('heavy', 'dz_heavy'); G.sfx('splash'); G.sfx('drum', .3); G.sfx('drum', .6); return; }
@@ -115,12 +118,13 @@ function finish() {
 /* ---------- input: tap a thing then a side, or drag it ---------- */
 const trayHit = p => S.items.findIndex((it, i) => !it.side && inR(p, tray(i)));
 function deckHit(p) { let best = null, bd = 50; for (const it of onBoard()) { const d = Math.hypot(p.x - it.sx, p.y - it.sy); if (d < bd) { bd = d; best = it; } } return best; }
-const busy = () => S.end || !!S.anim || S.bx < -40;
+const busy = () => S.end || !!S.anim || S.bx < -40 || S.autoGo > 0;
 function tap(p) {
   if (S.phase === 'pick') { const i = [0, 1, 2].find(i => inR(p, [16 + i * 228, 220, 216, 330])); if (i !== undefined) pickHull(HULLS[i]); return; }
   if (S.phase !== 'load' || busy()) return;
   if (inR(p, LAUNCH)) return launch();
   const ti = trayHit(p);
+  if (ti >= 0 && S.remi) return drop(S.items[ti], sum('L') <= sum('R') ? 'L' : 'R'); // Remi: one tap puts it on the lighter side
   if (ti >= 0) { const it = S.items[ti]; S.sel = S.sel === it ? null : it; G.sfx('star'); S.idle = 0; return; }
   const d = deckHit(p);
   if (d && !S.sel) { d.side = null; G.sfx('hop'); S.idle = 0; return; }
@@ -212,7 +216,7 @@ function draw() {
   if (S.drag && S.drag.moved) cargo(S.drag.it, S.drag.x, S.drag.y, 1.2);
   // task, as icons
   G.hudBar(taskIcons(k), S.hull.e + ' ' + (S.ti + 1) + '/3');
-  if (S.idle > 12 && !S.anim) {
+  if (S.idle > (S.remi ? 6 : 12) && !S.anim) {
     const b = Math.sin(S.t * 6) * 8;
     if (!onBoard().length || S.remi && k.k === 'count') { const i = S.items.findIndex(it => !it.side); if (i >= 0) txt('👇', tray(i)[0] + 52, 616 + b, 44, '#000'); }
     else if (L !== R) { const z = ZONES[L < R ? 'L' : 'R']; txt('👇', z[0] + z[2] / 2, z[1] + 90 + b, 50, '#000'); }

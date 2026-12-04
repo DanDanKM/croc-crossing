@@ -51,7 +51,7 @@ function update(dt) {
   if (S.bub) { S.bub.t -= dt; if (S.bub.t <= 0) S.bub = null; }
   if (S.phase === 'hunt') {
     S.idle += dt;
-    if (S.idle > 12 && !S.spark) { S.spark = S.parts.find(p => p.bad && !p.found); G.say('bd_hint1'); }
+    if (S.idle > (S.remi ? 6 : 12) && !S.spark) { S.spark = S.parts.find(p => p.bad && !p.found); G.say('bd_hint1'); } // Remi gets the sparkle hint sooner
   } else if (S.phase === 'fix') {
     const before = Math.floor(S.fixT / .8); S.fixT += dt; const now = Math.floor(S.fixT / .8);
     const q = S.fixQ;

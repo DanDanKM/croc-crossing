@@ -16,7 +16,7 @@ const zone = () => (S.remi ? 130 : 75) + Math.min(S.drops, 4) * 10;
 function kick() {
   if (S.end || S.pause > 0) return;
   S.kick = .25;
-  if (S.by > FOOT - 150 && S.by < FOOT + 10 && Math.abs(S.bx - S.kx) < zone()) {
+  if (S.remi ? S.by > FOOT - 250 && S.vy >= 0 : S.by > FOOT - 150 && S.by < FOOT + 10 && Math.abs(S.bx - S.kx) < zone()) { // Remi: any tap while it's coming down (or resting on his foot)
     S.vy = -(S.remi ? 430 : 600); S.vx = clamp((W / 2 - S.bx) * .4 + rnd(-90, 90), -160, 160);
     S.count++; S.best = Math.max(S.best, S.count); G.sfx('kick');
     const n = S.count, key = S.round === 0 ? 'n_' + n : 'idw_' + G.slug(C.count10.id[n - 1]);
@@ -37,12 +37,13 @@ function update(dt) {
   if (S.pause > 0) { S.pause -= dt; S.bx = S.kx; S.by = 300; S.vx = 0; S.vy = 0; return; }
   S.vy += grav() * dt; S.bx += S.vx * dt; S.by += S.vy * dt;
   if (S.bx < 40 || S.bx > W - 40) { S.vx *= -1; S.bx = clamp(S.bx, 40, W - 40); }
+  if (S.remi && S.by > FOOT - 10) { S.by = FOOT - 10; S.vy = 0; S.vx = 0; S.bx = S.kx; } // Remi: the sack waits on his foot, never drops
   if (S.by > FOOT + 60) { S.drops++; S.count = 0; G.sfx('bump'); G.sayNow('h_drop'); S.pause = 1.4; }
 }
 function finish() {
   if (S.end) return; S.end = true;
   G.say('h_done');
-  G.showCard('Hacky sack champion! 🦶', S.round >= 2 ? '🔟 + sepuluh!' : '🦶 ' + S.best, S.round >= 2 ? 'You counted to ' + S.goal + ' in English and in Indonesian!' : 'Best run: ' + S.best + ' kicks.', 'Next ▶', () => G.stepDone(0));
+  G.showCard('Hacky sack champion! 🦶', S.round >= 2 ? (S.goal === 10 ? '🔟 + sepuluh!' : '5️⃣ + lima!') : '🦶 ' + S.best, S.round >= 2 ? 'You counted to ' + S.goal + ' in English and in Indonesian!' : 'Best run: ' + S.best + ' kicks.', 'Next ▶', () => G.stepDone(0));
 }
 function draw() {
   const sky = g.createLinearGradient(0, T, 0, 460); sky.addColorStop(0, '#ff9a5a'); sky.addColorStop(.7, '#ffcf7a'); sky.addColorStop(1, '#ffe7b0');
@@ -65,7 +66,7 @@ function draw() {
   circle(S.bx, S.by, 18, '#3fa34d'); g.strokeStyle = '#ffd23f'; g.lineWidth = 3; g.beginPath(); g.arc(S.bx, S.by, 12, 0, Math.PI); g.stroke();
   // count
   if (S.count) { txt(String(S.count), W / 2, 220, 90, '#fff'); fitTxt(S.round === 0 ? C.count10.en[S.count - 1] : C.count10.id[S.count - 1], W / 2, 290, 400, 40, S.round === 0 ? '#1d2a24' : '#c0392b'); }
-  G.hudBar(S.round === 0 ? '🦶 1 2 3' : '🦶 🇮🇩 satu dua tiga', (S.round + 1) + '/2');
+  G.hudBar(S.round === 0 ? '🦶 1 2 3' : S.remi ? '🦶 🇮🇩' : '🦶 🇮🇩 satu dua tiga', (S.round + 1) + '/2');
   if (S.t < 6) G.hint(S.remi ? '👆 🦶' : '⬅️ ➡️   👆 🦶');
 }
 G.modes.hacky = { start, update, draw, debug: () => S, press(k) { if (k === 'act') kick(); }, tap() { kick(); }, pdown(p) { if (!S.remi && p.y > FOOT - 200) S.tx = p.x; }, repeat() { G.sayNow('h_intro'); } };
