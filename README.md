@@ -34,11 +34,14 @@ Plain HTML, canvas and JavaScript, with no build step.
 ## Voices
 
 `tools/Build-Lines.ps1` turns `content.js` into `lines.js` (every spoken line, keyed). `tools/Generate-Voices.ps1` voices the new or changed lines with ElevenLabs, using the key from the `ELEVENLABS_API_KEY` user variable:
-- Matilda for the narrator
+- Matilda (Australian) for the narrator, on the `eleven_v3` model (picked 05/12/26 from samples: the most Aussie)
+- Charlie (Australian) for Uncle Tom, Nanay Pilar for Lola Lou's Tagalog words
 - Gavrila for Indonesian words
-- Clyde for the croc
+- Clyde for the croc (American: to be swapped for a local voice)
 
-Without clips, the device's own voice is used. Test locally with `tools/Serve-Local.ps1` (http://localhost:8766/).
+Voices are local or community voices, never American. Local words the voice gets wrong are sounded out for the voice only, in `$Say` at the top of Generate-Voices.ps1 (Larrakia = "Larrah-kee-ah", barramundi = "barra-mundy"); the screen keeps the real spelling. `tools/Make-Samples.ps1` makes a local comparison page (`voice-samples/`, gitignored) to try voices before re-voicing everything. Generate-Voices runs 4 requests at once and saves progress as it goes.
+
+Without a clip, a PC uses its own voice and an iPad shows a caption. Test locally with `tools/Serve-Local.ps1` (http://localhost:8766/).
 
 Larrakia and Kriol names stay hidden until they've been checked with someone local (⚙️ setting).
 
@@ -84,7 +87,7 @@ The space bar clicks wherever the mouse is pointing, on cards, menus and in the 
 ## 🔊 iPad audio (Dec 2026)
 - One AudioContext (`latencyHint: 'playback'`) → master gain → limiter. `navigator.audioSession.type = 'playback'`. No `<audio>` elements and no device speech on iOS (both switch the audio session and make Web Audio stutter); a line with no clip shows as a caption there.
 - One decode queue for voice and music; the line about to be spoken jumps the queue. Fetches time out (index 5 s, clips 8 s, music 20 s), and failures are retried rather than remembered.
-- Voice stops with a 30 ms fade (no click), and each clip has a fallback timer in case `ended` never fires.
+- Voice stops with a 30 ms fade (no click), and each clip has a fallback timer in case `ended` never fires. Leading and trailing silence is trimmed at playback (`trimClip`), so lines follow on naturally.
 - Music: silence and fade-outs are trimmed and the loop point is beat-matched, then crossfaded (1.5 s), so there is no dip every minute. The duck volume is only rescheduled when it changes.
 - Watchdog: if the context is stuck ('interrupted', or 'running' with a frozen clock), the next tap builds a fresh one. `G.audioDebug()` shows the state.
 - Service worker (`croc-shell-v8`): media is cache-first across all caches; wifi login pages are never cached as game files; cached clips are only tidied against a full voice list.

@@ -259,7 +259,7 @@ window.CONTENT = {
  "f_aim":"Hold the button down, then let go to cast your line!","f_bite":"A bite! Tap now!","f_reel":"Hold to reel it in. Let go when the line goes red!",
  "f_miss":"Too slow! The fish got away. Try again.","f_snap":"Snap! The line broke. Try again!","f_croc":"Uh oh! A croc wants your fish! Reel fast!",
  "f_crocgot":"The croc stole your fish! Cheeky croc!","f_done":"What a fishing trip! Top effort!",
- "f_got_barra":"You caught a barramundi! What a beauty!","f_got_jack":"A mangrove jack! They're red and super strong.","f_got_queen":"A queenfish! Look how shiny it is!",
+ "f_got_barra":"You caught a barra! What a beauty!","f_got_jack":"A mangrove jack! They're red and super strong.","f_got_queen":"A queenfish! Look how shiny it is!",
 "f_got_squid":"A squid! Watch out for the ink!",  "f_got_snapper":"A golden snapper! Beautiful!","f_got_boot":"Ha ha! An old boot! Into the bin it goes.",
  "s_intro":"Surf's up! Slide up and down to grab the letters in order. Tap to jump!","s_jelly":"Ouch, a box jelly! Good thing you wore your stinger suit!",
  "s_wipe":"Wipeout! Paddle back out!","s_trick":"Awesome air!","s_done":"What a ride! Totally radical!",

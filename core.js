@@ -146,12 +146,18 @@ async function pump() {
   await Promise.race([real, wait(20000)]);
   dqBusy = false; pump();
 }
+/* some clips end with a second or two of silence: play only the spoken part (plus a breath), so lines follow on naturally */
+function trimClip(b) {
+  try { const d = b.getChannelData(0), sr = b.sampleRate; let s = 0, e = d.length - 1;
+    while (s < d.length && Math.abs(d[s]) < .01) s++; while (e > s && Math.abs(d[e]) < .01) e--;    const off = Math.max(0, s / sr - .05), end = Math.min(b.duration, e / sr + .2); if (end - off > .2) b._trim = [off, end - off]; } catch (x) {}
+  return b;
+}
 function loadClip(k, hi = false) {
   if (!have.has(k) || !ctx()) return Promise.resolve(null);
   let p = bufs.get(k);
   if (hi) { hot.add(k); bump(k); }
   if (p) { bufs.delete(k); bufs.set(k, p); return p; } // most recently used moves to the back
-  p = fetchT(G.voiceUrl(k), 8000).then(r => r.ok ? r.arrayBuffer() : null).then(ab => ab ? decode(ab, 4000, hi, k) : null).catch(() => null)
+  p = fetchT(G.voiceUrl(k), 8000).then(r => r.ok ? r.arrayBuffer() : null).then(ab => ab ? decode(ab, 4000, hi, k) : null).then(b => b && trimClip(b)).catch(() => null)
     .then(b => { if (!b && bufs.get(k) === p) bufs.delete(k); return b; }); // a failed clip is tried again next time, not remembered as missing
   bufs.set(k, p);
   while (bufs.size > MAXBUFS) bufs.delete(bufs.keys().next().value);
@@ -214,8 +220,9 @@ async function nextVoice() {
   let fin = false;
   const done = () => { if (fin || tok !== vToken) return; fin = true; try { src.disconnect(); gn.disconnect(); } catch (e) {} curSrc = curGain = null; setTimeout(() => { if (tok === vToken) nextVoice(); }, gapAfter(k) * 1000); };
   src.onended = done;
-  setTimeout(done, buf.duration * 1000 + 700); // in case 'ended' never comes (the iPad's audio was interrupted)
-  src.start(ac.currentTime + .01);
+  const [off, len] = buf._trim || [0, buf.duration];
+  setTimeout(done, len * 1000 + 700); // in case 'ended' never comes (the iPad's audio was interrupted)
+  src.start(ac.currentTime + .01, off, len);
 }
 function tts(text, tok, k = '') {
   if (!window.speechSynthesis) return showLine(text, k, tok, true);
