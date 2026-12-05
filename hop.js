@@ -164,7 +164,7 @@ function atDock() {
     S.si++;
     if (S.si >= S.q.steps.length) {
       S.done = true; G.jingle(); G.earn(1);
-      G.say(S.q.doneSay || [], pick(['great_', 'super_']) + G.player.toLowerCase());
+      G.say(S.q.doneSay || [], G.nameKey(pick(['great', 'super'])));
       setTimeout(() => { if (G.mode === mode && S.done) G.stepDone(S.oops); }, 1500);
       return;
     }

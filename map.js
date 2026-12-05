@@ -44,7 +44,7 @@ function draw() {
   g.fillStyle = '#123b2c'; g.fillRect(0, 0, W, T);
   const se = G.season();
   rr(8, 10, 168, T - 20, 12, se.sky); fitTxt(se.emoji + ' ' + se.name, 92, T / 2 + 1, 156, 18, '#1d2a24');
-  txt(G.coop ? '👫 Felix + Remi' : G.player === 'Remi' ? '🗺️ Remi' : '🗺️ Felix', W / 2 - 10, T / 2, 24, '#ffe14d');
+  txt(G.coop ? '👫 Felix + Remi' : G.player === 'Guest' ? '🗺️ Friend' : '🗺️ ' + G.player, W / 2 - 10, T / 2, 24, '#ffe14d');
   if (G.prog && !G.coop) { const mo = Math.floor(G.prog.moons || 0); txt('🐚' + (G.prog.shells || 0), W - 74, T / 2 - 12, 16, '#fff', 'right', 700); txt('🌙'.repeat(mo) + '○'.repeat(G.MOONS - mo), W - 74, T / 2 + 12, mo >= G.MOONS ? 16 : 13, mo >= G.MOONS ? '#ffe14d' : '#fff', 'right', 700); }
   txt('🔊', W - 36, T / 2, 30, '#fff');
   // stop panel

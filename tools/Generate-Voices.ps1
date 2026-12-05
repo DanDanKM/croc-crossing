@@ -57,8 +57,11 @@ foreach ($k in $keys) {
 $keep = [Collections.Generic.HashSet[string]]::new([string[]]$keys, [StringComparer]::OrdinalIgnoreCase)
 $removed = 0
 Get-ChildItem $dir -Filter *.mp3 | Where-Object { -not $keep.Contains($_.BaseName) -and $_.BaseName -notlike 'lk_*' } | ForEach-Object { Remove-Item $_.FullName; $man.Remove($_.BaseName); $removed++ }
-$have = Get-ChildItem $dir -Filter *.mp3 | ForEach-Object { $_.BaseName } | Sort-Object
+$have = Get-ChildItem $dir -Filter *.mp3 | Where-Object { $keep.Contains($_.BaseName) } | ForEach-Object { $_.BaseName } | Sort-Object  # local-only Larrakia clips stay out of the public list
 $utf8 = New-Object Text.UTF8Encoding $false
-[IO.File]::WriteAllText((Join-Path $dir 'index.json'), (ConvertTo-Json @($have) -Compress), $utf8)
+# index.json = { key: version }. The version is a short hash of voice + text, so a re-voiced line gets a new URL and the iPad's offline cache picks it up.
+$md5 = [Security.Cryptography.MD5]::Create(); $idx = [ordered]@{}
+foreach ($h in $have) { $sig = if ($man[$h]) { $man[$h] } else { $h }; $idx[$h] = -join ($md5.ComputeHash([Text.Encoding]::UTF8.GetBytes($sig))[0..3] | ForEach-Object { $_.ToString('x2') }) }
+[IO.File]::WriteAllText((Join-Path $dir 'index.json'), ($idx | ConvertTo-Json -Compress), $utf8)
 [IO.File]::WriteAllText($manPath, ($man | ConvertTo-Json -Compress), $utf8)
 "Made $made, kept $kept, failed $failed, removed $removed old; $($have.Count) clips listed"

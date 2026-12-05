@@ -140,7 +140,8 @@ G.Q = {
     out.push({ kind: 'colour', hud: { emoji: '🎨', text: '' }, steps: [{ answers: mix({ col: c[1] }, cw.map(x => ({ col: x[1] }))), say: ['rc_' + c[0]], okSay: ['w_' + c[0]], skill: 'col:' + c[0] }] });
     const max = idx < 2 ? 3 : 5, n = G.ri(1, max), ns = shuffle([1, 2, 3, 4, 5].filter(x => x !== n && x <= Math.max(max, 3))).slice(0, 2), em = anims[1 % anims.length].emoji;
     out.push({ kind: 'count', hud: { emoji: '🔢', text: '' }, steps: [{ answers: mix({ e: em.repeat(n), t: String(n) }, ns.map(m => ({ e: em.repeat(m), t: String(m) }))), say: ['rn_' + n], okSay: ['n_' + n], skill: 'N:' + n }] });
-    out.push({ kind: 'letter', hud: { emoji: '🔤', text: '' }, steps: [{ answers: mix({ t: 'R' }, letters('R', 2)), say: ['rl_R'], okSay: ['l_R', 'great_remi'], skill: 'L:R' }] });
+    const L = G.player === 'Guest' ? 'A' : 'R'; // R for Remi, A for adventure (friends)
+    out.push({ kind: 'letter', hud: { emoji: '🔤', text: '' }, steps: [{ answers: mix({ t: L }, letters(L, 2)), say: ['rl_' + L], okSay: ['l_' + L, G.nameKey('great')], skill: 'L:' + L }] });
     const s = anims.find(x => x.sound) || anims[2 % anims.length];
     out.push({ kind: s.sound ? 'sound' : 'find', hud: { emoji: s.sound ? '👂' : '🔎', text: '' },
       steps: [{ answers: mix({ e: s.emoji }, otherAnimals(s, 2).map(x => ({ e: x.emoji }))), say: [s.sound ? 'snd_' + s.id : 'rf_' + s.id], okSay: ['nm_' + s.id], skill: 'A:' + s.word }] });

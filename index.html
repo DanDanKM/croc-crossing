@@ -62,8 +62,18 @@
   .sticker em { display:block; font-style:normal; font-size:12px; height:0; text-align:right; position:relative; top:-4px; }
   .game { width:120px; } .game span { font-size:46px; } .game b { font-size:14px; }
   .pbtn.team { min-width:354px; }
+  html.friend .family { display:none !important; } html:not(.friend) .friendonly { display:none !important; }
+  .ages { display:flex; flex-wrap:wrap; gap:14px; justify-content:center; margin:10px 0 4px; }
+  .age { font:inherit; font-size:48px; font-weight:800; width:104px; height:104px; border:0; border-radius:50%; color:#fff; cursor:pointer; box-shadow:0 6px 0 #0005; }
+  .age:active { transform:translateY(4px); box-shadow:0 2px 0 #0005; }
+  #qrBox svg { width:min(64vw,260px); height:auto; border-radius:10px; }
+  .steps { text-align:left; font-size:17px; line-height:1.35; margin:6px 0; }
   input, select { font:inherit; font-size:18px; border-radius:10px; border:2px solid #ccc; padding:4px 8px; }
 </style>
+<script>
+/* friend link (?friend=1, from the QR code): only the Friend button on the menu, and "Add to Home Screen" keeps the friend link */
+(() => { try { const q = /[?&]friend\b/.test(location.search); if (q) localStorage.setItem("croc2-friend", "1"); if (q || localStorage.getItem("croc2-friend") === "1") { document.documentElement.classList.add("friend"); document.querySelector("link[rel=manifest]").href = "manifest-friend.webmanifest"; } } catch (e) {} })();
+</script>
 </head>
 <body>
 <div id="wrap">
@@ -75,18 +85,35 @@
       <div class="card">
         <h1>🐊 Croc Crossing</h1>
         <p>A Top End adventure — from Darwin<br>to our neighbours across the sea!</p>
-        <div class="players">
+        <div class="players family">
           <button class="pbtn" style="background:#ff7a1a" data-player="Felix"><b>Felix</b><span id="lvFelix"></span></button>
           <button class="pbtn" style="background:#2f7fd8" data-player="Remi"><b>Remi</b><span id="lvRemi"></span></button>
         </div>
-        <div class="players"><button class="pbtn team" style="background:#3fa34d" data-player="Team"><b>👫 Felix + Remi</b><span>Play together</span></button>
+        <div class="players family"><button class="pbtn team" style="background:#3fa34d" data-player="Team"><b>👫 Felix + Remi</b><span>Play together</span></button>
         </div>
+        <div class="players"><button class="pbtn team" style="background:#8e44ad" data-player="Guest"><b>🙂 Friend</b><span id="lvGuest">Ages 4 to 9</span></button></div>
         <p class="small">We play on Larrakia Country. 🙏</p>
       </div>
     </div>
 
     <div id="buddyPick" class="overlay hidden">
       <div class="card"><h2>Pick your buddy!</h2><div class="buddies" id="buddies"></div></div>
+    </div>
+
+    <div id="agePick" class="overlay hidden">
+      <div class="card"><h2>🙂 How old are you?</h2><div class="ages" id="ages"></div><button class="btn small blue" id="ageBack">⬅️</button></div>
+    </div>
+
+    <div id="share" class="overlay hidden">
+      <div class="card">
+        <h2>📱 Play with friends</h2>
+        <div id="qrBox"></div>
+        <p class="small" id="shareLink"></p>
+        <div class="steps">📷 <b>iPad / iPhone:</b> point the camera at the code, open it in Safari, then tap Share ⬆️ → <b>Add to Home Screen</b>.<br>
+        💻 <b>PC:</b> open the link in Chrome or Edge and play, or click the install icon in the address bar.<br>
+        🙂 Friends tap <b>Friend</b> and pick their age (4 to 9). Nothing to sign up for, and it works offline once it's on the home screen.</div>
+        <button class="btn small blue" id="shareCopy">Copy link</button><a class="btn small blue" href="share.html" target="_blank" style="text-decoration:none;display:inline-block">🖨️ Print page</a><button class="btn small" id="shareClose">Close</button>
+      </div>
     </div>
 
     <div id="card" class="overlay hidden">
@@ -115,6 +142,8 @@
           <div class="row">Show Larrakia names (needs the local word file) <input type="checkbox" id="setCulture"></div>
           <div class="row">Music <input type="checkbox" id="setMusic"></div>
           <div class="row">✈️ Plane ready? <span id="offlineState" class="small"></span><button class="btn small blue" id="setOffline">Download all</button></div>
+          <div class="row">📱 Share with friends (QR code) <button class="btn small blue" id="setShare">Show</button></div>
+          <div class="row">Friend-only menu (on a friend's iPad) <input type="checkbox" id="setFriend"></div>
           <div class="row">Season <select id="setSeason"><option value="auto">Today's date</option><option value="build">⛈️ Build-up</option><option value="wet">🌧️ The Wet</option><option value="runoff">🌊 Run-off</option><option value="knock">🌾 Knock 'em down</option><option value="cool">🌤️ Cool dry time</option><option value="hot">☀️ Hot dry time</option></select></div>
           <div class="row"><span id="playedFor"></span><button class="btn small" id="setReset">Reset timer</button></div>
           <h3 style="margin:8px 0 2px;text-align:left">Progress</h3><div id="report"></div>
@@ -134,6 +163,7 @@
 <script src="content.js"></script>
 <script src="lines.js"></script>
 <script src="larrakia.local.js"></script>
+<script src="qr.js"></script>
 <script src="core.js"></script>
 <script src="fun.js"></script>
 <script src="questions.js"></script>
@@ -155,13 +185,11 @@
 <script src="eggs.js"></script>
 <script>
 G.boot();
-// offline: register the service worker, then quietly cache every voice clip once (so it works in the car)
+// offline: register the service worker, then quietly cache any new or re-voiced clips (so it works in the car or on a plane).
+// It waits 10 s and only fetches in the quiet gaps between narrator lines, so it never competes with the game.
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(async () => {
-    try { if (localStorage.getItem('croc2-voices-cached') === (window.LINES ? Object.keys(LINES).length + '' : '')) return; } catch (e) {}
-    await G.downloadAll();
-    try { localStorage.setItem('croc2-voices-cached', Object.keys(LINES).length + ''); } catch (e) {}
-  }).catch(() => {});
+  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready)
+    .then(() => new Promise(r => setTimeout(r, 10000))).then(() => G.downloadAll()).catch(() => {});
 }
 </script>
 </body>

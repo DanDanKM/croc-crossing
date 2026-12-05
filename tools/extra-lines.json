@@ -1,4 +1,9 @@
 {
+    "hi_guest":  "G'day mate! Welcome to the Top End. Let's go on an adventure!",
+    "great_guest":  "Great job, mate!",
+    "super_guest":  "Wow, you're a superstar!",
+    "age_pick":  "How old are you? Tap your number!",
+    "rl_A":  "Find the letter A, for adventure!",
     "cd_intro":  "Robo-Croc is hungry! Tap the arrows to show the way.",
     "cd_level":  "Here\u0027s a new one! Find the fish!",
     "cd_rocks":  "Watch out for rocks! Robo-Croc has to go around.",

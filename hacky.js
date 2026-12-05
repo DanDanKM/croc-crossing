@@ -23,7 +23,7 @@ function kick() {
     G.sayNow(key);
     if (S.count >= S.goal) {
       S.round++; S.count = 0; S.pause = 2.2; G.jingle(); G.earn(1);
-      if (S.round === 1) G.say(S.goal === 10 ? 'h_ten' : 'great_remi', 'h_indo'); else return finish();
+      if (S.round === 1) G.say(S.goal === 10 ? 'h_ten' : G.nameKey('great'), 'h_indo'); else return finish();
     }
   }
 }

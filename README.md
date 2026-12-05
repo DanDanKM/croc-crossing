@@ -74,3 +74,17 @@ The space bar clicks wherever the mouse is pointing, on cards, menus and in the 
 - **Chaos:** in about every second game, Uncle Tom (car fart, burp, "wasn't me!", pinches a fish) or Mr Spangles (poo on the road, chases the croc) barges across the bottom of the screen. It never blocks a tap. Uncle Tom's lines use the ElevenLabs Charlie voice (`tom_*` keys).
 - **Tap to skip:** tapping while the narrator talks skips to the question.
 - Remi's character has pigtails and a bow.
+
+## 🙂 Friends (ages 4 to 9) and the QR code
+- The menu has a **Friend** button. Friends pick their age: **4** plays the easy level (like Remi), **5-6** the Felix level, **7-9** the Felix level with every place open. Progress is saved on that device as one friend profile (Grown-ups → Reset player clears it for the next friend).
+- Friend praise lines use "mate" (`hi_guest`, `great_guest`, `super_guest`), and the easy letter question uses A ("for adventure") instead of R for Remi. `G.nameKey('great')` picks the right line for whoever is playing.
+- **Share:** Grown-ups ⚙️ → *Share with friends* shows a QR code for `https://dandankm.github.io/croc-crossing/?friend=1`; `share.html` is a printable version. `qr.js` makes the code (no library, no network).
+- The `?friend=1` link hides the Felix / Remi / Team buttons, and *Add to Home Screen* keeps it (index.html swaps in `manifest-friend.webmanifest`, whose start URL has `?friend=1`). Grown-ups → *Friend-only menu* turns it on or off by hand.
+
+## 🔊 iPad audio (Dec 2026)
+- One AudioContext (`latencyHint: 'playback'`) → master gain → limiter. `navigator.audioSession.type = 'playback'`. No `<audio>` elements and no device speech on iOS (both switch the audio session and make Web Audio stutter); a line with no clip shows as a caption there.
+- One decode queue for voice and music; the line about to be spoken jumps the queue. Fetches time out (index 5 s, clips 8 s, music 20 s), and failures are retried rather than remembered.
+- Voice stops with a 30 ms fade (no click), and each clip has a fallback timer in case `ended` never fires.
+- Music: silence and fade-outs are trimmed and the loop point is beat-matched, then crossfaded (1.5 s), so there is no dip every minute. The duck volume is only rescheduled when it changes.
+- Watchdog: if the context is stuck ('interrupted', or 'running' with a frozen clock), the next tap builds a fresh one. `G.audioDebug()` shows the state.
+- Service worker (`croc-shell-v8`): media is cache-first across all caches; wifi login pages are never cached as game files; cached clips are only tidied against a full voice list.

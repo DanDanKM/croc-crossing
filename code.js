@@ -144,7 +144,7 @@ function win() {
   G.prog.code = (G.prog.code || 0) + 1; G.saveProg();
   const [x, y] = tileXY(S.L.goal.c, S.L.goal.r);
   for (let i = 0; i < 14; i++) S.parts.push({ x, y, vx: rnd(-160, 160), vy: rnd(-260, -60), life: rnd(.8, 1.4), e: pick(['⭐', '✨', '🐟']) });
-  G.sayNow(S.L.kind === 'bug' ? 'cd_squash' : 'cd_yum', S.fails === 0 ? pick(['great_', 'super_']) + G.player.toLowerCase() : null);
+  G.sayNow(S.L.kind === 'bug' ? 'cd_squash' : 'cd_yum', S.fails === 0 ? G.nameKey(pick(['great', 'super'])) : null);
   later(2.6, nextLevel);
 }
 

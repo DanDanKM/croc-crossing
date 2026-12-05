@@ -50,7 +50,7 @@ function update(dt) {
       const key = it.k === 'croc' ? 'b_croc' : 'b_bump'; if (!S.said[key]) { S.said[key] = 1; G.sayNow(key); }
     } else if (S.remi || it.L === need()) { // Remi: every star counts
       G.sfx('ding'); S.li++;
-      if (S.li >= word().length) { G.jingle(); G.sayNow(S.remi ? ['n_' + S.li, 'great_remi'] : 'done_' + word()); S.wi++; S.li = 0; if (S.wi >= S.words.length) return finish(true); G.say('spell_' + word()); }
+      if (S.li >= word().length) { G.jingle(); G.sayNow(S.remi ? ['n_' + S.li, G.nameKey('great')] : 'done_' + word()); S.wi++; S.li = 0; if (S.wi >= S.words.length) return finish(true); G.say('spell_' + word()); }
       else G.sayNow(S.remi ? 'n_' + S.li : 'l_' + it.L); // Remi counts her stars
     } else { G.sfx('bump'); G.sayNow('th_' + it.L); }
   }

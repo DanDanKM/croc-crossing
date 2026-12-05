@@ -12,7 +12,7 @@ G.pick = a => a[Math.floor(Math.random() * a.length)];
 G.shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 G.clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 G.LET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-G.COLORS = { Felix: '#ff7a1a', Remi: '#2f7fd8' };
+G.COLORS = { Felix: '#ff7a1a', Remi: '#2f7fd8', Guest: '#8e44ad' };
 G.allAnimals = () => C.stops.flatMap(s => s.animals.map(a => ({ ...a, stop: s.id })));
 if (!CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h) { this.rect(x, y, w, h); };
 
@@ -25,7 +25,7 @@ G.drawKid = (x, y, s, who) => {
   who = who || G.player; const col = G.COLORS[who] || '#ff7a1a';
   g.save(); g.translate(x, y); g.scale(s, s);
   g.globalAlpha = .25; G.circle(0, 22, 18, '#000'); g.globalAlpha = 1;
-  G.rr(-16, -2, 32, 26, 10, col); G.txt(who[0], 0, 11, 18, '#fff');
+  G.rr(-16, -2, 32, 26, 10, col); G.txt(who === 'Guest' ? '★' : who[0], 0, 11, 18, '#fff');
   if (who === 'Remi') { G.circle(-17, -16, 8, '#6b3d1f'); G.circle(17, -16, 8, '#6b3d1f'); } // Remi's pigtails
   G.circle(0, -14, 16, '#ffd9b3');
   g.beginPath(); g.arc(0, -18, 16, Math.PI, 0); g.fillStyle = who === 'Remi' ? '#6b3d1f' : '#e8b04a'; g.fill();
@@ -43,49 +43,127 @@ G.hudBar = (mid, right) => {
 G.hint = s => { G.rr(W / 2 - 260, T + 10, 520, 40, 14, '#00000066'); G.fitTxt(s, W / 2, T + 31, 500, 21, '#fff', 700); };
 G.buddyEmoji = () => { const b = C.buddies.find(b => b[0] === (G.prog && G.prog.buddy)); return b ? b[2] : '🐊'; };
 
+/* ---------- audio: one context, one mixer ---------- */
+/* Voice, music and sound effects all go through one master gain and a limiter, so sounds that overlap never clip
+   (clipping is what crackles on the iPad). The 'playback' latency hint gives iOS a bigger audio buffer, so a busy
+   frame can't make the sound stutter. Only the Web Audio path is used: switching to <audio> elements or the
+   device voice changes the iPad's audio session mid-game, which is another source of glitches. */
+let ac = null, master = null, unlocked = false, badSince = 0;
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} // iOS 17+: sound plays like a video, even with the iPad on silent
+function ctx() {
+  if (ac) return ac;
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+  try { try { ac = new AC({ latencyHint: 'playback' }); } catch (e) { ac = new AC(); } } catch (e) { ac = null; return null; }
+  const lim = ac.createDynamicsCompressor();
+  lim.threshold.value = -6; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = .003; lim.release.value = .2;
+  master = ac.createGain(); master.gain.value = .85; master.connect(lim); lim.connect(ac.destination);
+  ac.onstatechange = () => { if (ac.state === 'running') { badSince = 0; if (G.resumeMusic) G.resumeMusic(); } };
+  return ac;
+}
+G.ac = ctx;
+G.out = () => (ctx(), master);
+G.audioInit = () => {
+  if (!ctx()) return;
+  const now = performance.now();
+  if (G.audioDead || (ac.state !== 'running' && badSince && now - badSince > 1500)) rebuildAudio(); // stuck: start a fresh one
+  if (ac.state !== 'running') { if (!badSince) badSince = now; ac.resume().catch(() => {}); } // 'suspended', or iOS 'interrupted' after a call, Siri or an app switch
+  if (!unlocked) { unlocked = true; try { const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, 22050); s.connect(ac.destination); s.start(0); } catch (e) {} } // unlocks older iOS
+  if (ac.state === 'running' && G.resumeMusic) G.resumeMusic();
+};
+// iOS only lets audio start inside a touch, click or key press: every one of them wakes the audio
+['pointerdown', 'touchend', 'keydown'].forEach(ev => addEventListener(ev, () => G.audioInit(), { capture: true, passive: true }));
+// leaving the app pauses the sound; coming back picks it up again
+document.addEventListener('visibilitychange', () => {
+  if (!ac) return;
+  if (document.hidden) { G.stopVoice(); ac.suspend().catch(() => {}); } else ac.resume().catch(() => {});
+});
+const audioOn = () => ac && ac.state === 'running';
+
 /* ---------- sound effects ---------- */
-let ac = null;
-G.audioInit = () => { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (ac && ac.state === 'suspended') ac.resume().then(() => G.resumeMusic && G.resumeMusic()); else if (ac && G.resumeMusic) G.resumeMusic(); };
 const SFX = { hop: ['square', 520, 780, .08, .05], ding: ['triangle', 880, 1320, .25, .12], chomp: ['sawtooth', 200, 50, .3, .14],
   splash: ['triangle', 500, 80, .4, .12], bonk: ['square', 300, 120, .25, .1], bump: ['square', 130, 70, .12, .1], star: ['sine', 1200, 1800, .12, .08],
   cast: ['sine', 300, 900, .35, .08], reel: ['square', 900, 700, .04, .03], honk: ['square', 440, 400, .18, .06], whoosh: ['sawtooth', 200, 800, .3, .05],
   drum: ['sine', 170, 55, .28, .4], snap: ['square', 2400, 900, .06, .07], kick: ['triangle', 260, 120, .1, .2], motor: ['sawtooth', 90, 80, .15, .025] };
+let sfxLive = 0;
 G.sfx = (type, delay = 0) => {
-  if (G.settings && G.settings.quiet) return;
-  if (!ac) return;
-  const s = SFX[type], t = ac.currentTime + delay, o = ac.createOscillator(), gn = ac.createGain();
+  const s = SFX[type];
+  if (!s || (G.settings && G.settings.quiet) || !audioOn() || sfxLive > 6) return; // at most a handful of beeps at once
+  const t = ac.currentTime + delay + .005, o = ac.createOscillator(), gn = ac.createGain();
   o.type = s[0]; o.frequency.setValueAtTime(s[1], t); o.frequency.exponentialRampToValueAtTime(s[2], t + s[3]);
-  gn.gain.setValueAtTime(s[4], t); gn.gain.exponentialRampToValueAtTime(0.001, t + s[3]);
-  o.connect(gn); gn.connect(ac.destination); o.start(t); o.stop(t + s[3] + .02);
+  gn.gain.setValueAtTime(.0001, t); gn.gain.exponentialRampToValueAtTime(s[4], t + .008); gn.gain.exponentialRampToValueAtTime(.0001, t + s[3]); // tiny fade-in: no click
+  o.connect(gn); gn.connect(master); sfxLive++;
+  o.onended = () => { sfxLive--; o.disconnect(); gn.disconnect(); };
+  o.start(t); o.stop(t + s[3] + .02);
 };
-G.jingle = () => [0, .12, .24, .4].forEach((d, i) => { if (!ac || G.settings.quiet) return; const t = ac.currentTime + d, o = ac.createOscillator(), gn = ac.createGain();
-  o.type = 'triangle'; o.frequency.value = [523, 659, 784, 1047][i]; gn.gain.setValueAtTime(.12, t); gn.gain.exponentialRampToValueAtTime(.001, t + .3);
-  o.connect(gn); gn.connect(ac.destination); o.start(t); o.stop(t + .32); });
+G.jingle = () => {
+  if (!audioOn() || G.settings.quiet) return;
+  [0, .12, .24, .4].forEach((d, i) => {
+    const t = ac.currentTime + d + .005, o = ac.createOscillator(), gn = ac.createGain();
+    o.type = 'triangle'; o.frequency.value = [523, 659, 784, 1047][i];
+    gn.gain.setValueAtTime(.0001, t); gn.gain.exponentialRampToValueAtTime(.12, t + .01); gn.gain.exponentialRampToValueAtTime(.0001, t + .3);
+    o.connect(gn); gn.connect(master); o.onended = () => { o.disconnect(); gn.disconnect(); }; o.start(t); o.stop(t + .32);
+  });
+};
 
-/* ---------- voices: ElevenLabs clips if present, else the device voice ---------- */
-/* Clips are decoded into Web Audio buffers and played back-to-back with a short natural pause,
-   so multi-part prompts sound like one sentence instead of stop-start. Next prompts are preloaded. */
-const have = new Set();
-const haveReady = fetch('voice/index.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : []).then(a => { a.forEach(k => have.add(k)); if (window.LARRAKIA) for (const id in LARRAKIA) have.add('lk_' + id); }).catch(() => {});
-let vq = [], vbusy = false, curAudio = null, curSrc = null, ttsVoice = null, vToken = 0, talkStart = 0;
+/* ---------- voices: ElevenLabs clips, played back-to-back with a short natural pause ---------- */
+/* voice/index.json is { key: version }: the version is in the clip's URL, so a re-voiced line replaces the old one in the offline cache. */
+/* fetch with a time limit: on weak wifi in the car a request can hang for a minute, which would leave the narrator silent */
+const fetchT = (url, ms, opt = {}) => { const ctl = window.AbortController ? new AbortController() : null; const to = setTimeout(() => ctl && ctl.abort(), ms);
+  return fetch(url, ctl ? { ...opt, signal: ctl.signal } : opt).finally(() => clearTimeout(to)); };
+const have = new Set(), ver = {};
+const indexFromCache = () => window.caches ? caches.match('voice/index.json', { ignoreSearch: true }).then(r => r ? r.json() : null).catch(() => null) : Promise.resolve(null);
+G.voiceIndexOk = false;
+const haveReady = fetchT('voice/index.json', 5000, { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null)
+  .then(a => a && typeof a === 'object' ? a : indexFromCache()) // offline, or a wifi login page instead of the list: use the saved copy
+  .then(a => {
+    if (Array.isArray(a)) a.forEach(k => have.add(k)); else if (a) for (const k in a) { have.add(k); ver[k] = a[k]; }
+    G.voiceIndexOk = have.size > 0;
+    if (window.LARRAKIA) for (const id in LARRAKIA) have.add('lk_' + id);
+  }).catch(() => {});
+G.voiceUrl = k => 'voice/' + encodeURIComponent(k) + '.mp3' + (ver[k] ? '?v=' + ver[k] : '');
+G.voiceKeys = () => haveReady.then(() => Object.keys(ver)); // the published clips (not the local-only Larrakia ones)
+const isIOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+G.noClip = new Set(); // lines asked for that have no clip (checked in testing)
+let vq = [], vbusy = false, curSrc = null, curGain = null, ttsVoice = null, vToken = 0, talkStart = 0;
 /* tap while the narrator talks: skip ahead to the last line queued (usually the question), or stop */
 G.skipTalk = () => { if (!vbusy || performance.now() - talkStart < 700) return; const lastK = vq.length ? vq[vq.length - 1] : null; G.stopVoice(); G.caption = null; if (lastK) G.say(lastK); };
-const bufs = new Map();
-function ctx() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } return ac; }
-G.ac = ctx;
-function loadClip(k) {
-  if (!have.has(k) || !ctx()) return Promise.resolve(null);
-  if (!bufs.has(k)) bufs.set(k, fetch('voice/' + encodeURIComponent(k) + '.mp3').then(r => r.ok ? r.arrayBuffer() : null)
-    .then(ab => ab ? new Promise(res => ac.decodeAudioData(ab, res, () => res(null))) : null).catch(() => null));
-  return bufs.get(k);
+/* decoding: one clip at a time (bursts of decoding are what make the iPad's audio stutter), and only the last 60 clips
+   are kept in memory, so an hour on a plane can't fill it up */
+const bufs = new Map(), MAXBUFS = 60;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+/* one decode queue for voice and music. The line about to be spoken jumps the queue; a slow decode gives up waiting
+   (the line shows as a caption) but the queue still waits for it to finish, so decodes never pile up on top of each other. */
+const dq = [], hot = new Set(); let dqBusy = false; // hot: lines asked to play now, still downloading
+function decode(ab, ms = 4000, hi = false, tag = null) {
+  hi = hi || hot.has(tag); hot.delete(tag);
+  return new Promise(res => { const it = { ab, ms, res, tag }; hi ? dq.unshift(it) : dq.push(it); pump(); });
 }
-G.preload = (...keys) => haveReady.then(() => keys.flat().filter(Boolean).forEach(loadClip));
+function bump(tag) { const i = dq.findIndex(x => x.tag === tag); if (i > 0) dq.unshift(dq.splice(i, 1)[0]); }
+async function pump() {
+  if (dqBusy) return; const it = dq.shift(); if (!it) return; dqBusy = true;
+  const real = new Promise(res => { try { const p = ac.decodeAudioData(it.ab, b => res(b), () => res(null)); if (p && p.catch) p.catch(() => res(null)); } catch (e) { res(null); } });
+  Promise.race([real, wait(it.ms).then(() => null)]).then(it.res);
+  await Promise.race([real, wait(20000)]);
+  dqBusy = false; pump();
+}
+function loadClip(k, hi = false) {
+  if (!have.has(k) || !ctx()) return Promise.resolve(null);
+  let p = bufs.get(k);
+  if (hi) { hot.add(k); bump(k); }
+  if (p) { bufs.delete(k); bufs.set(k, p); return p; } // most recently used moves to the back
+  p = fetchT(G.voiceUrl(k), 8000).then(r => r.ok ? r.arrayBuffer() : null).then(ab => ab ? decode(ab, 4000, hi, k) : null).catch(() => null)
+    .then(b => { if (!b && bufs.get(k) === p) bufs.delete(k); return b; }); // a failed clip is tried again next time, not remembered as missing
+  bufs.set(k, p);
+  while (bufs.size > MAXBUFS) bufs.delete(bufs.keys().next().value);
+  return p;
+}
+G.preload = (...keys) => haveReady.then(() => keys.flat().filter(Boolean).slice(0, 12).forEach(k => loadClip(k)));
 const gapAfter = k => (LINES[k] || '').endsWith('...') ? .08 : k.startsWith('idw_') || k.startsWith('l_') || k.startsWith('n_') ? .3 : .2;
 G.speaking = () => vbusy;
-/* captions for quiet mode: a big speech bubble along the bottom, up to two lines */
+/* captions: in quiet mode (plane, no headphones), and as a stand-in if a clip can't play */
 G.caption = null;
 function drawCaption(dt) {
-  const c = G.caption; if (!c) return; c.t -= dt; if (c.t <= 0 || !G.settings.quiet) { G.caption = null; return; }
+  const c = G.caption; if (!c) return; c.t -= dt; if (c.t <= 0 || (!G.settings.quiet && !c.force)) { G.caption = null; return; }
   g.font = '800 30px ' + FONT; const words = c.text.split(' '), lines = [''];
   for (const w of words) { const t = (lines[lines.length - 1] + ' ' + w).trim(); if (g.measureText(t).width > W - 120 && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = t; }
   const show = lines.slice(0, 3), h = 26 + show.length * 38, y = H - h - 14;
@@ -106,35 +184,41 @@ G.pendingSay = null; // e.g. a family host or 'your turn' line, said before the 
 G.sayNow = (...keys) => { G.stopVoice(); if (G.pendingSay) { keys = [G.pendingSay, ...keys]; G.pendingSay = null; } G.say(...keys); };
 G.stopVoice = () => {
   vq = []; vToken++;
-  if (curSrc) { curSrc.onended = null; try { curSrc.stop(); } catch (e) {} curSrc = null; }
-  if (curAudio) { curAudio.onended = curAudio.onerror = null; curAudio.pause(); curAudio = null; }
-  if (window.speechSynthesis) speechSynthesis.cancel(); vbusy = false;
+  if (curSrc) { // a 30 ms fade instead of a hard cut, which clicks
+    const s = curSrc, gn = curGain; s.onended = null; curSrc = curGain = null;
+    try { const t = ac.currentTime; gn.gain.cancelScheduledValues(t); gn.gain.setValueAtTime(gn.gain.value, t); gn.gain.linearRampToValueAtTime(0, t + .03); s.stop(t + .04); } catch (e) { try { s.stop(); } catch (e2) {} }
+    setTimeout(() => { try { s.disconnect(); gn.disconnect(); } catch (e) {} }, 150);
+  }
+  if (window.speechSynthesis && speechSynthesis.speaking) speechSynthesis.cancel();
+  vbusy = false;
 };
 G.lineText = k => LINES[k] || (k.startsWith('w_') ? k.slice(2) : '');
+const waitRunning = ms => new Promise(res => { const t0 = performance.now(), chk = () => (audioOn() || performance.now() - t0 > ms) ? res() : setTimeout(chk, 40); chk(); });
+function showLine(text, k, tok, force) { // a caption instead of sound, then carry on
+  G.caption = { text, t: Math.min(4.5, 1.1 + text.length * .055), k, force };
+  setTimeout(() => { if (tok === vToken) nextVoice(); }, G.caption.t * 1000);
+}
 async function nextVoice() {
   const k = vq.shift(); if (k === undefined) { vbusy = false; return; }
   vbusy = true; const tok = vToken; talkStart = performance.now();
   const text = G.lineText(k);
   if (!text) { nextVoice(); return; }
-  if (G.settings.quiet) { // quiet mode (plane, no headphones): show the line as a caption instead of speaking it
-    G.caption = { text, t: Math.min(4.5, 1.1 + text.length * .055), k };
-    setTimeout(() => { if (tok === vToken) nextVoice(); }, G.caption.t * 1000); return;
-  }
+  if (G.settings.quiet) return showLine(text, k, tok, false); // quiet mode: captions only
   await haveReady;
-  const buf = await loadClip(k);
+  if (!have.has(k)) { G.noClip.add(k); if (isIOS) showLine(text, k, tok, true); else tts(text, tok, k); return; } // no clip (rare): the PC's own voice reads it; on the iPad a caption (its speech engine grabs the audio session and makes Web Audio stutter)
+  const buf = await loadClip(k, true);
   if (tok !== vToken) return;
-  const fin = () => { if (tok !== vToken) return; curSrc = null; setTimeout(() => { if (tok === vToken) nextVoice(); }, gapAfter(k) * 1000); };
-  if (buf && ac && ac.state === 'running') {
-    const src = ac.createBufferSource(); src.buffer = buf; src.connect(ac.destination); src.onended = fin; curSrc = src; src.start();
-  } else if (have.has(k)) { // audio context not unlocked yet: fall back to an <audio> element
-    const a = new Audio('voice/' + encodeURIComponent(k) + '.mp3'); curAudio = a;
-    let done = false; const f2 = () => { if (!done) { done = true; curAudio = null; fin(); } };
-    a.onended = f2; a.onerror = () => { if (!done) { done = true; tts(text, tok, k); } };
-    a.play().catch(() => { if (!done) { done = true; tts(text, tok, k); } });
-  } else tts(text, tok, k);
+  if (buf && ac && !audioOn()) { ac.resume().catch(() => {}); await waitRunning(900); if (tok !== vToken) return; }
+  if (!buf || !audioOn()) return showLine(text, k, tok, true); // audio still locked or clip missing: show it, don't switch audio paths
+  const src = ac.createBufferSource(), gn = ac.createGain(); src.buffer = buf; src.connect(gn); gn.connect(master); curSrc = src; curGain = gn;
+  let fin = false;
+  const done = () => { if (fin || tok !== vToken) return; fin = true; try { src.disconnect(); gn.disconnect(); } catch (e) {} curSrc = curGain = null; setTimeout(() => { if (tok === vToken) nextVoice(); }, gapAfter(k) * 1000); };
+  src.onended = done;
+  setTimeout(done, buf.duration * 1000 + 700); // in case 'ended' never comes (the iPad's audio was interrupted)
+  src.start(ac.currentTime + .01);
 }
 function tts(text, tok, k = '') {
-  if (!window.speechSynthesis) { setTimeout(() => { if (tok === vToken) nextVoice(); }, 600); return; }
+  if (!window.speechSynthesis) return showLine(text, k, tok, true);
   const u = new SpeechSynthesisUtterance(text); u.rate = .88; u.pitch = 1.05;
   const indo = k.startsWith('idw_'), tl = k.startsWith('tlw_');
   u.lang = tl ? 'fil-PH' : indo ? 'id-ID' : 'en-AU';
@@ -145,27 +229,96 @@ function tts(text, tok, k = '') {
 }
 
 /* ---------- backing music: one looping track, quietly ducked under the voice ---------- */
-const mus = { name: null, src: null, gain: null, bufs: new Map(), want: null };
+/* Only the current and the last track stay decoded (about 20 MB each); the volume is only changed when it needs to
+   change (scheduling it every frame piles up automation events, which makes Safari's audio stutter). */
+const mus = { name: null, src: null, gain: null, bufs: new Map(), want: null, target: -1 };
+/* The tracks start and end with a little MP3 silence, and some fade out at the end, so a plain loop drops out and
+   jumps back in every minute. This trims the silence and the fade, then crossfades the end into the start (1.5 s,
+   equal power). The loop point is picked where the beat lines up with the start, so the crossfade doesn't stumble. */
+function makeLoop(b) {
+  try {
+    const sr = b.sampleRate, ch = b.numberOfChannels, d0 = b.getChannelData(0), n = b.length, win = Math.floor(sr / 4);
+    let start = 0; while (start < sr && Math.abs(d0[start]) < 1e-3) start++;
+    const rms = i => { let x = 0; for (let j = i; j < i + win; j++) x += d0[j] * d0[j]; return Math.sqrt(x / win); };
+    const env = []; for (let i = start; i + win <= n; i += win) env.push(rms(i));
+    const ref = [...env].sort((a, b) => a - b)[Math.floor(env.length / 2)];
+    let k = env.length - 1, cut = 0; while (k > 0 && env[k] < ref * .6 && cut < 32) { k--; cut++; } // drop up to 8 s of fade-out
+    const end = start + (k + 1) * win, X = Math.floor(sr * 1.5);
+    let M = end - start - X;
+    if (M < sr * 12) return b;
+    // beat match: onset strength every 10 ms, then the loop length (within the last 6 s) whose crossfade region best matches the start
+    const hop = Math.floor(sr / 100), on = new Float32Array(Math.floor((end - start) / hop)); let prev = 0;
+    for (let f = 0; f < on.length; f++) { let x = 0; const i0 = start + f * hop; for (let j = i0; j < i0 + hop; j += 4) x += Math.abs(d0[j]); on[f] = Math.max(0, x - prev); prev = x; }
+    const L = Math.floor(X / hop), maxF = Math.floor(M / hop), minF = Math.max(Math.floor(sr * 12 / hop), maxF - 600);
+    let bestF = maxF, best = -Infinity;
+    for (let f = maxF; f >= minF; f--) { let c = 0; for (let i = 0; i < L; i++) c += on[i] * on[f + i]; if (c > best) { best = c; bestF = f; } }
+    M = bestF * hop;
+    const out = ac.createBuffer(ch, M, sr);
+    for (let c = 0; c < ch; c++) {
+      const s = b.getChannelData(c), o = out.getChannelData(c);
+      o.set(s.subarray(start, start + M));
+      for (let i = 0; i < X; i++) { const t = i / X; o[i] = s[start + i] * Math.sin(t * Math.PI / 2) + s[start + M + i] * Math.cos(t * Math.PI / 2); }
+    }
+    return out;
+  } catch (e) { return b; }
+}
 function musBuf(n) {
-  if (!mus.bufs.has(n)) mus.bufs.set(n, fetch('music/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : null)
-    .then(ab => ab ? new Promise(res => ac.decodeAudioData(ab, res, () => res(null))) : null).catch(() => null));
-  return mus.bufs.get(n);
+  let p = mus.bufs.get(n);
+  if (p) { mus.bufs.delete(n); mus.bufs.set(n, p); return p; }
+  p = fetchT('music/' + n + '.mp3', 20000).then(r => r.ok ? r.arrayBuffer() : null).then(ab => ab ? decode(ab, 15000) : null).then(b => b && makeLoop(b)).catch(() => null)
+    .then(b => { if (!b && mus.bufs.get(n) === p) mus.bufs.delete(n); return b; }); // not found or too slow: try again next time
+  mus.bufs.set(n, p);
+  while (mus.bufs.size > 2) mus.bufs.delete(mus.bufs.keys().next().value);
+  return p;
+}
+function fadeOut(src, gn) {
+  if (!src) return;
+  try { gn.gain.cancelScheduledValues(ac.currentTime); gn.gain.setValueAtTime(gn.gain.value, ac.currentTime); gn.gain.linearRampToValueAtTime(0, ac.currentTime + .6); } catch (e) {}
+  setTimeout(() => { try { src.stop(); } catch (e) {} try { src.disconnect(); gn.disconnect(); } catch (e) {} }, 800);
 }
 G.playMusic = n => {
   mus.want = n;
-  if (!G.settings.music || G.settings.quiet || !ctx() || ac.state !== 'running') return;
+  if (!G.settings.music || G.settings.quiet || !ctx() || !audioOn()) return;
   if (mus.name === n && mus.src) return;
-  const old = mus.src, oldG = mus.gain; mus.name = n; mus.src = null;
-  if (old) { oldG.gain.setTargetAtTime(0, ac.currentTime, .4); setTimeout(() => { try { old.stop(); } catch (e) {} }, 1500); }
+  fadeOut(mus.src, mus.gain); mus.name = n; mus.src = null; mus.gain = null;
   musBuf(n).then(buf => {
-    if (!buf || mus.name !== n || mus.src) return;
+    if (!buf || mus.name !== n || mus.src || !audioOn()) return;
     const s = ac.createBufferSource(), gn = ac.createGain(); s.buffer = buf; s.loop = true;
-    gn.gain.value = 0; s.connect(gn); gn.connect(ac.destination); s.start(); mus.src = s; mus.gain = gn;
+    gn.gain.value = .0001; s.connect(gn); gn.connect(master); s.start(ac.currentTime + .02); mus.src = s; mus.gain = gn; mus.target = -1;
   });
 };
-G.stopMusic = () => { if (mus.src) { try { mus.src.stop(); } catch (e) {} } mus.src = null; mus.name = null; };
-G.musicTick = () => { if (G.settings.quiet && mus.src) G.stopMusic(); if (mus.gain && ac) mus.gain.gain.setTargetAtTime(vbusy ? .05 : .16 * (G.settings.musicVol ?? 1), ac.currentTime, .25); };
+G.stopMusic = () => { fadeOut(mus.src, mus.gain); mus.src = null; mus.gain = null; mus.name = null; };
+let lastTalk = 0, wdT = 0, wdCT = 0;
+G.musicTick = () => {
+  // watchdog: 'running' but the audio clock has stopped (the iPad sometimes does this after a call, Siri or headphones). Rebuilt on the next tap.
+  if (ac && ac.state === 'running' && !document.hidden) {
+    const now = performance.now();
+    if (now - wdT > 1000) { if (wdT && now - wdT < 3000 && ac.currentTime === wdCT) G.audioDead = true; wdT = now; wdCT = ac.currentTime; }
+  } else wdT = 0;
+  if (G.settings.quiet && mus.src) G.stopMusic();
+  if (!mus.gain || !audioOn()) return;
+  const now = performance.now(); if (vbusy) lastTalk = now;
+  const tg = now - lastTalk < 800 ? .05 : .16 * (G.settings.musicVol ?? 1); // stays down between lines, so it doesn't pump
+  if (tg !== mus.target) {
+    mus.target = tg; const p = mus.gain.gain, t = ac.currentTime;
+    try { if (p.cancelAndHoldAtTime) p.cancelAndHoldAtTime(t); else { p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); } } catch (e) {}
+    p.setTargetAtTime(tg, t, .3);
+  }
+};
 G.resumeMusic = () => { if (mus.want && G.settings.music) G.playMusic(mus.want); };
+/* last resort: throw the stuck audio away and start a fresh one (must happen inside a tap on the iPad). Decoded clips are kept. */
+G.audioRebuilds = 0;
+function rebuildAudio() {
+  const old = ac; G.audioDead = false; badSince = 0; G.audioRebuilds++;
+  try { G.stopVoice(); } catch (e) {}
+  mus.src = null; mus.gain = null; mus.name = null; sfxLive = 0;
+  ac = null; master = null; unlocked = false;
+  try { old.onstatechange = null; old.close().catch(() => {}); } catch (e) {}
+  ctx();
+}
+G.rebuildAudio = rebuildAudio;
+G.musicBuffer = () => mus.src && mus.src.buffer; // for checks
+G.audioDebug = () => ({ state: ac && ac.state, dead: !!G.audioDead, rebuilds: G.audioRebuilds, rate: ac && ac.sampleRate, clips: bufs.size, tracks: mus.bufs.size, music: mus.name, playing: !!mus.src, loopSec: mus.src && +mus.src.buffer.duration.toFixed(2), target: mus.target, sfxLive, talking: vbusy });
 
 /* ---------- progress + settings ---------- */
 G.player = 'Felix';
@@ -179,7 +332,8 @@ G.saveSettings = () => { try { localStorage.setItem('croc2-settings', JSON.strin
 G.clock = (() => { try { const c = JSON.parse(localStorage.getItem('croc2-clock')) || {}; if (!c.last || Date.now() - c.last > 30 * 60e3) return { sec: 0, last: Date.now() }; return c; } catch (e) { return { sec: 0, last: Date.now() }; } })();
 G.tick = dt => { G.clock.sec += dt; G.clock.last = Date.now(); if (Math.random() < dt) { try { localStorage.setItem('croc2-clock', JSON.stringify(G.clock)); } catch (e) {} } };
 G.timeUp = () => G.settings.limit > 0 && G.clock.sec >= G.settings.limit * 60;
-G.isRemi = () => G.player === 'Remi';
+G.isRemi = () => G.player === 'Remi' || (G.player === 'Guest' && (G.prog && G.prog.age || 6) <= 4); // the easy level: Remi, or a friend aged 4
+G.nameKey = p => p + '_' + G.player.toLowerCase(); // great_remi, great_felix, great_guest ...
 /* shells: the sanctuary currency */
 G.earn = n => { if (!G.prog || n <= 0) return; G.prog.shells = (G.prog.shells || 0) + n; G.saveProg(); G.shellPop = { n, t: 1.6 }; };
 /* smart practice: remember what each child gets right and wrong, and bring the tricky ones back more often */
@@ -268,7 +422,7 @@ G.setPad = (kind, actLabel) => { // 'arrows' | 'act' | 'both' | 'none'
 /* ---------- overlays (HTML) ---------- */
 const $ = G.$ = id => document.getElementById(id);
 let cardCb = null, card2Cb = null;
-G.overlayOpen = () => !$('card').classList.contains('hidden') || !$('menu').classList.contains('hidden') || !$('guide').classList.contains('hidden') || !$('settings').classList.contains('hidden') || !$('games').classList.contains('hidden') || !$('buddyPick').classList.contains('hidden');
+G.overlayOpen = () => !$('card').classList.contains('hidden') || !$('menu').classList.contains('hidden') || !$('guide').classList.contains('hidden') || !$('settings').classList.contains('hidden') || !$('games').classList.contains('hidden') || !$('buddyPick').classList.contains('hidden') || !$('agePick').classList.contains('hidden') || !$('share').classList.contains('hidden');
 G.showCard = (title, big, text, btn, cb, btn2, cb2) => {
   // kid-first: long sentences are dropped (the narrator says them), buttons are big icons
   if (btn === 'Next ▶' || btn === 'Go!') btn = '▶';
@@ -300,7 +454,9 @@ function loop(ts) {
 G.step = sec => { for (let i = 0; i < sec * 60; i++) G.mode.update && G.mode.update(1 / 60, false); G.mode.draw && G.mode.draw(); };
 
 /* ---------- menu, buddy, settings, guide ---------- */
-function refreshMenu() { for (const n of ['Felix', 'Remi']) { const p = G.loadProg(n); const st = C.stops[Math.min(p.unlocked, C.stops.length - 1)]; $('lv' + n).textContent = st.name + ' · ' + Object.keys(p.stickers).length + ' 🏷️'; } }
+function refreshMenu() {
+  const gp = G.loadProg('Guest'); $('lvGuest').textContent = gp.age ? 'Age ' + gp.age + ' · ' + Object.keys(gp.stickers).length + ' 🏷️' : 'Ages 4 to 9';
+  for (const n of ['Felix', 'Remi']) { const p = G.loadProg(n); const st = C.stops[Math.min(p.unlocked, C.stops.length - 1)]; $('lv' + n).textContent = st.name + ' · ' + Object.keys(p.stickers).length + ' 🏷️'; } }
 G.toMenu = () => { G.stopVoice(); $('card').classList.add('hidden'); $('guide').classList.add('hidden'); $('topbtns').classList.add('hidden'); refreshMenu(); $('menu').classList.remove('hidden'); G.setMode(G.modes.map, true); };
 G.coop = null; // team play: { Felix: prog, Remi: prog }
 G.usePlayer = who => { if (G.coop) { G.player = who; G.prog = G.coop[who]; } };
@@ -314,12 +470,31 @@ document.querySelectorAll('.pbtn').forEach(b => b.addEventListener('click', () =
     G.sayNow('team'); return G.setMode(G.modes.map);
   }
   G.coop = null; G.player = b.dataset.player; G.prog = G.loadProg(G.player);
-  $('menu').classList.add('hidden'); $('topbtns').classList.remove('hidden');
-  if (G.isRemi() && !G.prog.buddy) { G.prog.buddy = 'shelly'; G.saveProg(); }
+  $('menu').classList.add('hidden');
+  if (G.player === 'Guest') return pickAge();
+  enterGame();
+}));
+/* friends (ages 4-9): pick your age. 4 plays the easy (Remi) level, 5-6 the Felix level, 7-9 the Felix level with every place open */
+function pickAge() {
+  G.sayNow('age_pick');
+  $('ages').innerHTML = '';
+  for (let n = 4; n <= 9; n++) {
+    const b = document.createElement('button'); b.className = 'age'; b.textContent = n; b.style.background = ['#ff7a1a', '#2f7fd8', '#3fa34d', '#8e44ad', '#e84393', '#00a3a3'][n - 4];
+    b.onclick = () => {
+      const P = G.prog; if (P.age !== n) { P.age = n; if (n >= 7) P.unlocked = Math.max(P.unlocked, C.stops.length - 1); G.saveProg(); }
+      $('agePick').classList.add('hidden'); enterGame();
+    };
+    $('ages').appendChild(b);
+  }
+  $('agePick').classList.remove('hidden');
+}
+function enterGame() {
+  $('topbtns').classList.remove('hidden');
+  if (G.player === 'Remi' && !G.prog.buddy) { G.prog.buddy = 'shelly'; G.saveProg(); }
   if (!G.prog.buddy) return pickBuddy();
   G.sayNow('hi_' + G.player.toLowerCase());
   dailySurprise(() => G.setMode(G.modes.map));
-}));
+}
 /* once a day: the season, a surprise, and a streak bonus */
 function dailySurprise(then) {
   const P = G.prog, today = G.today();
@@ -425,18 +600,20 @@ $('lockGo').onclick = () => {
   $('setLimit').value = String(G.settings.limit); $('setCulture').checked = !!G.settings.culture;
   $('setSeason').value = G.settings.season || 'auto';
   $('setMusic').checked = !!G.settings.music;
+  $('setFriend').checked = document.documentElement.classList.contains('friend');
   $('playedFor').textContent = Math.round(G.clock.sec / 60) + ' min played this session';
   progressReport(); showOffline();
 };
 /* grown-up progress page: what each child has done, and what the smart practice is bringing back */
 function progressReport() {
   const box = $('report'); box.innerHTML = '';
-  for (const n of ['Felix', 'Remi']) {
-    const p = G.coop ? G.coop[n] : n === G.player && G.prog ? G.prog : G.loadProg(n);
+  for (const n of ['Felix', 'Remi', 'Guest']) {
+    if (n === 'Guest' && !G.loadProg('Guest').age && G.player !== 'Guest') continue; // friends only show once one has played
+    const p = G.coop && G.coop[n] ? G.coop[n] : !G.coop && n === G.player && G.prog ? G.prog : G.loadProg(n);
     const sk = Object.entries(p.skill || {}), tricky = sk.filter(([, s]) => s[1] > 0).sort((a, b) => (b[1][1] * 2 - b[1][0]) - (a[1][1] * 2 - a[1][0])).slice(0, 6);
     const solid = sk.filter(([, s]) => s[0] >= 3 && s[1] <= s[0] / 4).length, tries = sk.reduce((a, [, s]) => a + s[0] + s[1], 0), right = sk.reduce((a, [, s]) => a + s[0], 0);
     const d = document.createElement('div'); d.className = 'rep';
-    d.innerHTML = '<b>' + n + '</b> · ' + Math.min(p.unlocked + 1, C.stops.length) + '/' + C.stops.length + ' places · ' + Object.keys(p.stickers).length + ' stickers · ' +
+    d.innerHTML = '<b>' + (n === 'Guest' ? '🙂 Friend' + (p.age ? ' (' + p.age + ')' : '') : n) + '</b> · ' + Math.min(p.unlocked + 1, C.stops.length) + '/' + C.stops.length + ' places · ' + Object.keys(p.stickers).length + ' stickers · ' +
       Object.keys(p.photos || {}).length + ' photos · ' + (p.shells || 0) + ' 🐚 · 🔥 ' + (p.streak || 0) + ' day streak<br>' +
       (tries ? tries + ' answers, ' + Math.round(right * 100 / tries) + '% first try · ' + solid + ' skills solid' : 'No answers yet') +
       (tricky.length ? '<br><span class="small">Practising more: ' + tricky.map(([k, s]) => G.skillLabel(k) + ' (' + s[0] + '✓ ' + s[1] + '✗)').join(', ') + '</span>' : '');
@@ -444,19 +621,41 @@ function progressReport() {
   }
 }
 $('setMusic').onchange = () => { G.settings.music = $('setMusic').checked; G.saveSettings(); G.settings.music ? G.resumeMusic() : G.stopMusic(); };
+/* share with friends: a QR code for the friend link (the menu then only shows the Friend button) */
+G.FRIEND_URL = 'https://dandankm.github.io/croc-crossing/?friend=1';
+G.openShare = () => {
+  if (!$('qrBox').innerHTML && window.QR) $('qrBox').innerHTML = QR.svg(G.FRIEND_URL);
+  $('shareLink').textContent = G.FRIEND_URL.replace('https://', '');
+  $('settings').classList.add('hidden'); $('share').classList.remove('hidden');
+};
+$('setShare').onclick = () => G.openShare();
+$('shareClose').onclick = () => $('share').classList.add('hidden');
+$('shareCopy').onclick = () => { try { navigator.clipboard.writeText(G.FRIEND_URL).then(() => { $('shareCopy').textContent = 'Copied ✓'; }); } catch (e) {} };
+$('setFriend').onchange = () => { const on = $('setFriend').checked; try { localStorage.setItem('croc2-friend', on ? '1' : '0'); } catch (e) {} document.documentElement.classList.toggle('friend', on); };
+$('ageBack').onclick = () => { $('agePick').classList.add('hidden'); G.toMenu(); };
 /* plane mode: check and fill the offline cache (every voice clip + music) so it all works with no internet */
 const MUSIC = ['map', 'game', 'slide', 'island', 'gamelan', 'night'];
+/* offline: which sound files are saved in the app's cache (by versioned URL, so re-voiced lines count as missing) */
+const relUrl = u => { const x = new URL(u); return x.pathname.split('/').slice(-2).join('/') + x.search; };
 G.offlineStatus = async () => {
   if (!window.caches) return null;
-  const keys = await fetch('voice/index.json').then(r => r.json()).catch(() => []), c = await caches.open('croc-media-v1');
-  const have = new Set((await c.keys()).map(r => decodeURIComponent(new URL(r.url).pathname.split('/').pop())));
-  const need = [...keys.map(k => k + '.mp3'), ...MUSIC.map(m => m + '.mp3')];
-  return { got: need.filter(f => have.has(f)).length, all: need.length, keys };
+  const keys = await G.voiceKeys(), c = await caches.open('croc-media-v1');
+  const need = [...keys.map(G.voiceUrl), ...MUSIC.map(m => 'music/' + m + '.mp3')], want = new Set(need);
+  const cached = await c.keys(), have = new Set();
+  const tidy = keys.length > 100; // never tidy up from an empty or broken list (offline, or a wifi login page)
+  for (const r of cached) { const u = relUrl(r.url); if (want.has(u)) have.add(u); else if (tidy && /^voice\//.test(u) && !/^voice\/lk_(?!intro)/.test(u)) c.delete(r); } // drop old versions of re-voiced lines
+  return { got: have.size, all: need.length, missing: need.filter(u => !have.has(u)) };
 };
+/* fetch what's missing, two at a time, and pause while the narrator is talking so the game never stutters */
 G.downloadAll = async onProg => {
   const st = await G.offlineStatus(); if (!st) return;
-  const urls = [...st.keys.map(k => 'voice/' + encodeURIComponent(k) + '.mp3'), ...MUSIC.map(m => 'music/' + m + '.mp3')];
-  for (let i = 0; i < urls.length; i += 6) { await Promise.all(urls.slice(i, i + 6).map(u => fetch(u).catch(() => {}))); onProg && onProg(Math.min(urls.length, i + 6), urls.length); }
+  const todo = st.missing, all = st.all; let done = st.got;
+  const pause = () => new Promise(res => { const chk = () => (!G.speaking() && !document.hidden) ? res() : setTimeout(chk, 400); chk(); });
+  for (let i = 0; i < todo.length; i += 2) {
+    if (!onProg) await pause(); // background caching waits for quiet moments; the grown-ups' button goes flat out
+    await Promise.all(todo.slice(i, i + 2).map(u => fetch(u).catch(() => {})));
+    done = Math.min(all, done + 2); onProg && onProg(done, all);
+  }
 };
 async function showOffline() {
   const st = await G.offlineStatus(); if (!st) { $('offlineState').textContent = 'needs the home-screen app'; return; }

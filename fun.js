@@ -6,18 +6,18 @@ const { W, H, T, g, txt, circle, rnd, pick, C } = G;
 
 /* ---------- cheeky sound effects (synthesised, no files) ---------- */
 function tone(type, f0, f1, dur, vol, wobble = 0, wobRate = 0, delay = 0) {
-  const ac = G.ac && G.ac(); if (!ac || G.settings.quiet) return;
-  const t = ac.currentTime + delay, o = ac.createOscillator(), gn = ac.createGain();
+  const ac = G.ac && G.ac(); if (!ac || ac.state !== 'running' || G.settings.quiet) return; const out = G.out();
+  const t = ac.currentTime + delay + .01, o = ac.createOscillator(), gn = ac.createGain();
   o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-  if (wobble) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = wobRate; lg.gain.value = wobble; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur + .05); }
+  if (wobble) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = wobRate; lg.gain.value = wobble; l.connect(lg); lg.connect(o.frequency); l.onended = () => { l.disconnect(); lg.disconnect(); }; l.start(t); l.stop(t + dur + .05); }
   gn.gain.setValueAtTime(.0001, t); gn.gain.exponentialRampToValueAtTime(vol, t + .03); gn.gain.setValueAtTime(vol, t + dur * .7); gn.gain.exponentialRampToValueAtTime(.0001, t + dur);
-  o.connect(gn); gn.connect(ac.destination); o.start(t); o.stop(t + dur + .05);
+  o.connect(gn); gn.connect(out); o.onended = () => { o.disconnect(); gn.disconnect(); }; o.start(t); o.stop(t + dur + .05);
 }
 function noise(dur, vol, delay = 0) {
-  const ac = G.ac && G.ac(); if (!ac || G.settings.quiet) return;
-  const t = ac.currentTime + delay, b = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate), d = b.getChannelData(0);
+  const ac = G.ac && G.ac(); if (!ac || ac.state !== 'running' || G.settings.quiet) return; const out = G.out();
+  const t = ac.currentTime + delay + .01, b = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
-  const s = ac.createBufferSource(), gn = ac.createGain(); s.buffer = b; gn.gain.value = vol; s.connect(gn); gn.connect(ac.destination); s.start(t);
+  const s = ac.createBufferSource(), gn = ac.createGain(); s.buffer = b; gn.gain.value = vol; s.connect(gn); gn.connect(out); s.onended = () => { s.disconnect(); gn.disconnect(); }; s.start(t);
 }
 G.fx = name => ({
   toot: () => tone('sawtooth', 110, 70, .55, .16, 18, 28),
