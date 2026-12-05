@@ -3,7 +3,7 @@
 # Only new or changed lines are generated (voice\manifest.json remembers text + voice); clips no longer used are deleted.
 param(
   [string]$VoiceId = 'NihRgaLj2HWAjvZ5XNxl',      # Matilda - Australian storyteller (picked 22/11)
-  [string]$CrocVoiceId = '2EiwWnXFnvU5JabPnv8n',  # Clyde - gravelly croc character
+  [string]$CrocVoiceId = 'V9nqzC5CH3k65H4HrO1D',  # Laz - Aussie bloke for Snappy the croc (picked 05/12/26; was Clyde, American)
   [string]$IndoVoiceId = 'gjhfBUoH6DHh0DG1X4u0', # Gavrila - Indonesian words (idw_*)
   [string]$TagalogVoiceId = 'mOYuoC0AAGM3erLKflvc', # Nanay Pilar - Lola Lou's Tagalog words (tlw_*)
   [string]$TomVoiceId = 'IKne3meq5aSn9XLyUdCD',     # Charlie (Australian) - Uncle Tom's lines (tom_*)

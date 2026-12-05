@@ -37,7 +37,7 @@ Plain HTML, canvas and JavaScript, with no build step.
 - Matilda (Australian) for the narrator, on the `eleven_v3` model (picked 05/12/26 from samples: the most Aussie)
 - Charlie (Australian) for Uncle Tom, Nanay Pilar for Lola Lou's Tagalog words
 - Gavrila for Indonesian words
-- Clyde for the croc (American: to be swapped for a local voice)
+- Laz (Australian) for Snappy the croc (was Clyde, American, until 05/12/26)
 
 Voices are local or community voices, never American. Local words the voice gets wrong are sounded out for the voice only, in `$Say` at the top of Generate-Voices.ps1 (Larrakia = "Larrah-kee-ah", barramundi = "barra-mundy"); the screen keeps the real spelling. `tools/Make-Samples.ps1` makes a local comparison page (`voice-samples/`, gitignored) to try voices before re-voicing everything. Generate-Voices runs 4 requests at once and saves progress as it goes.
 
