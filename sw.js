@@ -1,5 +1,5 @@
 // Offline support: app files are network-first (so updates arrive), voice clips, music, icons and the font are cache-first.
-const SHELL = 'croc-shell-v9', MEDIA = 'croc-media-v1', FONTS = 'croc-fonts-v1';
+const SHELL = 'croc-shell-v10', MEDIA = 'croc-media-v1', FONTS = 'croc-fonts-v1';
 const FILES = ['./', 'index.html', 'content.js', 'lines.js', 'qr.js', 'core.js', 'fun.js', 'questions.js', 'hop.js', 'map.js', 'fish.js', 'surf.js', 'car.js', 'safari.js', 'sanct.js', 'boat.js', 'skate.js', 'hacky.js', 'judo.js', 'clap.js', 'code.js', 'check.js', 'design.js', 'eggs.js', 'manifest.webmanifest', 'manifest-friend.webmanifest', 'share.html', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png', 'voice/index.json', 'music/map.mp3', 'music/game.mp3'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => ![SHELL, MEDIA, FONTS].includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -25,5 +25,5 @@ self.addEventListener('fetch', e => {
     return;
   }
   e.respondWith(fetch(e.request).then(r => { if (looksRight(u, r)) { const copy = r.clone(); e.waitUntil(caches.open(SHELL).then(c => c.put(e.request, copy))); } return r; })
-    .catch(() => caches.match(e.request, { ignoreSearch: true }).then(hit => hit || caches.match('index.html'))));
+    .catch(() => caches.match(e.request, { ignoreSearch: true }).then(hit => hit || (e.request.mode === 'navigate' ? caches.match('index.html') : Response.error()))));
 });
