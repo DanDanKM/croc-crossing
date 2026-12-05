@@ -93,6 +93,7 @@
         </div>
         <div class="players"><button class="pbtn team" style="background:#8e44ad" data-player="Guest"><b>🙂 Friend</b><span id="lvGuest">Ages 4 to 9</span></button></div>
         <p class="small">We play on Larrakia Country. 🙏</p>
+        <p class="small" id="offlineMenu"></p>
       </div>
     </div>
 
@@ -186,10 +187,11 @@
 <script>
 G.boot();
 // offline: register the service worker, then quietly cache any new or re-voiced clips (so it works in the car or on a plane).
-// It waits 10 s and only fetches in the quiet gaps between narrator lines, so it never competes with the game.
+// It waits 4 s and only fetches in the quiet gaps between narrator lines, so it never competes with the game.
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready)
-    .then(() => new Promise(r => setTimeout(r, 10000))).then(() => G.downloadAll()).catch(() => {});
+    .then(() => new Promise(r => setTimeout(r, 4000))).then(() => G.downloadAll()).catch(() => {});
+  addEventListener("online", () => G.downloadAll()); // back on wifi: finish saving
 }
 </script>
 </body>

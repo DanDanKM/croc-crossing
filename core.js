@@ -653,17 +653,36 @@ G.offlineStatus = async () => {
   for (const r of cached) { const u = relUrl(r.url); if (want.has(u)) have.add(u); else if (tidy && /^voice\//.test(u) && !/^voice\/lk_(?!intro)/.test(u)) c.delete(r); } // drop old versions of re-voiced lines
   return { got: have.size, all: need.length, missing: need.filter(u => !have.has(u)) };
 };
-/* fetch what's missing, two at a time, and pause while the narrator is talking so the game never stutters */
-G.downloadAll = async onProg => {
-  const st = await G.offlineStatus(); if (!st) return;
-  const todo = st.missing, all = st.all; let done = st.got;
-  const pause = () => new Promise(res => { const chk = () => (!G.speaking() && !document.hidden) ? res() : setTimeout(chk, 400); chk(); });
-  for (let i = 0; i < todo.length; i += 2) {
-    if (!onProg) await pause(); // background caching waits for quiet moments; the grown-ups' button goes flat out
-    await Promise.all(todo.slice(i, i + 2).map(u => fetch(u).catch(() => {})));
-    done = Math.min(all, done + 2); onProg && onProg(done, all);
-  }
+/* fetch what's missing, three at a time, pausing while the narrator talks so the game never stutters.
+   G.offline = { got, all, busy } is shown on the menu, so grown-ups know when it's safe to go offline. */
+G.offline = null; let dlRun = null, dlFast = false;
+G.downloadAll = onProg => {
+  if (onProg) dlFast = true; // the grown-ups' button: stop waiting for quiet moments
+  if (dlRun) return dlRun.then(() => onProg && G.offline && onProg(G.offline.got, G.offline.all));
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {} // ask the iPad to keep the saved sounds
+  dlRun = (async () => {
+    for (let round = 0; round < 2; round++) { // a second pass picks up anything that failed
+      const st = await G.offlineStatus(); if (!st) return;
+      const todo = st.missing, all = st.all; let done = st.got;
+      G.offline = { got: done, all, busy: todo.length > 0 }; offlineUi();
+      if (!todo.length) break;
+      const pause = () => new Promise(res => { const chk = () => (dlFast || (!G.speaking() && !document.hidden)) ? res() : setTimeout(chk, 400); chk(); });
+      for (let i = 0; i < todo.length; i += 3) {
+        await pause();
+        const ok = await Promise.all(todo.slice(i, i + 3).map(u => fetchT(u, 20000).then(r => r.ok, () => false)));
+        done = Math.min(all, done + ok.filter(Boolean).length); G.offline = { got: done, all, busy: true };
+        onProg && onProg(done, all); if (i % 30 === 0) offlineUi();
+      }
+    }
+    const st = await G.offlineStatus(); if (st) G.offline = { got: st.got, all: st.all, busy: false }; offlineUi();
+  })().finally(() => { dlRun = null; dlFast = false; });
+  return dlRun;
 };
+function offlineUi() {
+  const el = $('offlineMenu'), o = G.offline; if (!el || !o) return;
+  el.textContent = o.got >= o.all ? '✈️ Ready to play offline ✓' : '✈️ Saving sounds for offline… ' + Math.floor(o.got * 100 / o.all) + '%' + (o.busy ? '' : ' (needs wifi)');
+}
+G.offlineUi = offlineUi;
 async function showOffline() {
   const st = await G.offlineStatus(); if (!st) { $('offlineState').textContent = 'needs the home-screen app'; return; }
   $('offlineState').textContent = st.got >= st.all ? '✅ all ' + st.all + ' sounds saved' : st.got + ' / ' + st.all + ' saved';
