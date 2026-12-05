@@ -118,7 +118,7 @@ const haveReady = fetchT('voice/index.json', 5000, { cache: 'no-cache' }).then(r
   .then(a => {
     if (Array.isArray(a)) a.forEach(k => have.add(k)); else if (a) for (const k in a) { have.add(k); ver[k] = a[k]; }
     G.voiceIndexOk = have.size > 0;
-    if (window.LARRAKIA) for (const id in LARRAKIA) have.add('lk_' + id);
+    if (window.LARRAKIA) { have.add('lk_intro'); for (const id in LARRAKIA) have.add('lk_' + id); } // local-only Larrakia clips (not published)
   }).catch(() => {});
 G.voiceUrl = k => 'voice/' + encodeURIComponent(k) + '.mp3' + (ver[k] ? '?v=' + ver[k] : '');
 G.voiceKeys = () => haveReady.then(() => Object.keys(ver)); // the published clips (not the local-only Larrakia ones)

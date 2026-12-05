@@ -85,7 +85,7 @@ $pool.Close()
 $keep = [Collections.Generic.HashSet[string]]::new([string[]]$keys, [StringComparer]::OrdinalIgnoreCase)
 $removed = 0
 Get-ChildItem $dir -Filter *.mp3 | Where-Object { -not $keep.Contains($_.BaseName) -and $_.BaseName -notlike 'lk_*' } | ForEach-Object { Remove-Item $_.FullName; $man.Remove($_.BaseName); $removed++ }
-$have = Get-ChildItem $dir -Filter *.mp3 | Where-Object { $keep.Contains($_.BaseName) } | ForEach-Object { $_.BaseName } | Sort-Object  # local-only Larrakia clips stay out of the public list
+$have = Get-ChildItem $dir -Filter *.mp3 | Where-Object { $keep.Contains($_.BaseName) -and $_.BaseName -notlike 'lk_*' } | ForEach-Object { $_.BaseName } | Sort-Object  # local-only Larrakia clips stay out of the public list
 $utf8 = New-Object Text.UTF8Encoding $false
 # index.json = { key: version }. The version is a short hash of voice + text, so a re-voiced line gets a new URL and the iPad's offline cache picks it up.
 $md5 = [Security.Cryptography.MD5]::Create(); $idx = [ordered]@{}
