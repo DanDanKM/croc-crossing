@@ -651,6 +651,7 @@ G.offlineStatus = async () => {
   const cached = await c.keys(), have = new Set();
   const tidy = keys.length > 100; // never tidy up from an empty or broken list (offline, or a wifi login page)
   for (const r of cached) { const u = relUrl(r.url); if (want.has(u)) have.add(u); else if (tidy && /^voice\//.test(u) && !/^voice\/lk_(?!intro)/.test(u)) c.delete(r); } // drop old versions of re-voiced lines
+  for (const u of need) if (!have.has(u) && u.startsWith('music/') && await caches.match(u)) have.add(u); // map + game music are pre-cached in the shell cache by sw.js
   return { got: have.size, all: need.length, missing: need.filter(u => !have.has(u)) };
 };
 /* fetch what's missing, three at a time, pausing while the narrator talks so the game never stutters.
